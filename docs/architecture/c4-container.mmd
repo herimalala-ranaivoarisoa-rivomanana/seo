@@ -1,0 +1,58 @@
+C4Container
+title Container Diagram — SEO Intelligence Platform
+
+Container_Boundary(frontend_b, "Frontend (Next.js App Router)") {
+    Container(web_app, "Web App", "Next.js 14+, React 18, TypeScript", "Server Components, Client Components, TanStack Query, Tailwind, shadcn/ui")
+    Container(api_client, "API Client", "TypeScript, Zod", "Generated from OpenAPI, typed hooks")
+    Container(auth_client, "Auth Client", "NextAuth.js v5", "Session management, RBAC UI")
+}
+
+Container_Boundary(backend_b, "Backend (NestJS)") {
+    Container(api_gateway, "API Gateway", "NestJS, Fastify", "REST /api/v1, Swagger, Global Guards, Exception Filter, Rate Limiting")
+    Container(auth_module, "Auth Module", "NestJS, Passport, JWT", "JWT Access/Refresh, OAuth Providers, RBAC Guards")
+    Container(tenant_module, "Multi-Tenancy", "Prisma Client Extension", "OrganizationId injection, Row-Level Isolation")
+    Container(projects_module, "Projects & Crawl", "NestJS, Prisma", "Project/Website CRUD, Crawl Session Management")
+    Container(seo_module, "SEO & Content", "NestJS, Prisma", "Keywords, Competitors, Backlinks, Content Analysis")
+    Container(analytics_module, "Analytics & GEO", "NestJS, Prisma", "GSC/GA4 Sync, Anomaly Detection, Reports")
+    Container(ai_module, "AI & Automation", "NestJS, Prisma", "Agent Registry, MCP Server, Workflow Engine, HITL")
+    Container(billing_module, "Billing & Quotas", "NestJS, Prisma", "Plans, Usage Tracking, Quota Enforcement")
+}
+
+Container_Boundary(workers_b, "Async Workers (BullMQ)") {
+    Container(crawler_worker, "Crawler Worker", "TypeScript, Playwright, Cheerio", "Respects robots.txt, SSRF Protection, JS Rendering Option")
+    Container(audit_worker, "Audit Worker", "TypeScript, Lighthouse CI", "Technical SEO Rules, Schema.org Parsing, CWV")
+    Container(sync_worker, "Data Sync Worker", "TypeScript", "GSC Incremental, GA4, Shopify, WP")
+    Container(agent_worker, "AI Agent Worker", "TypeScript, LLM Abstraction", "7 Specialized Agents, Prompt Injection Protection")
+    Container(workflow_worker, "Workflow Engine", "TypeScript, BullMQ", "DAG Execution, HITL Gates, Rollback Support")
+}
+
+ContainerDb(postgres, "PostgreSQL", "PostgreSQL 16+, Prisma ORM", "Multi-tenant Schema, Indexes, Migrations")
+ContainerDb(redis, "Redis", "Redis 7+", "BullMQ Queues, Cache, Rate Limiting, Sessions")
+ContainerDb(minio, "MinIO/S3", "MinIO (S3 API)", "Crawl Snapshots, Reports (PDF/CSV/XLSX), Exports")
+
+Rel(web_app, api_gateway, "HTTPS/REST", "API Calls")
+Rel(web_app, auth_client, "HTTPS", "Auth Flow")
+Rel(api_gateway, postgres, "Prisma", "Read/Write")
+Rel(api_gateway, redis, "Redis Client", "Cache, Rate Limit, Sessions")
+Rel(api_gateway, minio, "S3 SDK", "Presigned URLs, File Uploads")
+Rel(auth_module, postgres, "Prisma", "Users, Sessions, Roles")
+Rel(tenant_module, postgres, "PrismaExtension", "OrganizationId Enforcement")
+Rel(crawler_worker, redis, "BullMQ", "Job Queue: crawl:page, crawl:session")
+Rel(crawler_worker, postgres, "Prisma", "WebsitePage, CrawlResult, SeoIssue")
+Rel(crawler_worker, minio, "S3 SDK", "HTML Snapshots, Screenshots")
+Rel(audit_worker, redis, "BullMQ", "Job Queue: audit:run, audit:page")
+Rel(audit_worker, postgres, "Prisma", "SeoAudit, SeoIssue, StructuredDataAnalysis")
+Rel(audit_worker, psi, "HTTPS", "Core Web Vitals")
+Rel(sync_worker, redis, "BullMQ", "Job Queue: sync:gsc, sync:ga4, sync:shopify, sync:wp")
+Rel(sync_worker, postgres, "Prisma", "SearchPerformance, SearchQuery, Backlink")
+Rel(sync_worker, gsc, "HTTPS/OAuth", "Search Console API")
+Rel(sync_worker, ga4, "HTTPS/OAuth", "Analytics Data API")
+Rel(sync_worker, shopify, "HTTPS/OAuth", "Admin API")
+Rel(sync_worker, wp, "HTTPS/REST", "WP REST API")
+Rel(agent_worker, redis, "BullMQ", "Job Queue: agent:execute")
+Rel(agent_worker, postgres, "Prisma", "AgentExecution, Recommendation")
+Rel(agent_worker, llm, "HTTPS", "LLM Provider API (OpenRouter/Claude/OpenAI)")
+Rel(workflow_worker, redis, "BullMQ", "Job Queue: workflow:execute")
+Rel(workflow_worker, postgres, "Prisma", "WorkflowExecution, RecommendationAction")
+Rel(workflow_worker, shopify, "HTTPS/OAuth", "Controlled Mutations (Post-Approval)")
+Rel(workflow_worker, wp, "HTTPS/REST", "Controlled Mutations (Post-Approval)")

@@ -1,0 +1,32 @@
+C4Context
+title System Context — SEO Intelligence Platform
+
+Person(user, "SEO Professional / Agency", "Manages projects, runs audits, reviews recommendations")
+Person(developer, "Platform Developer", "Extends platform via MCP tools & workflows")
+
+System_Boundary(b0, "SEO Intelligence Platform") {
+    System(frontend, "Web Application", "Next.js + React — Dashboard, Crawl Visualizer, Keyword Manager, AI Agents UI")
+    System(backend, "API & Core Services", "NestJS — REST API, Auth, Multi-tenancy, Business Logic")
+    System(workers, "Async Workers", "BullMQ — Crawler, Audit Engine, Data Sync, AI Agents, Workflow Engine")
+}
+
+System_Ext(gsc, "Google Search Console", "OAuth — Search performance data, sitemaps, indexing")
+System_Ext(ga4, "Google Analytics 4", "OAuth — Traffic, conversions, revenue attribution")
+System_Ext(shopify, "Shopify", "OAuth — Product/page import, metadata updates (with approval)")
+System_Ext(wp, "WordPress", "REST API — Content import, SEO metadata updates (with approval)")
+System_Ext(llm, "LLM Providers", "OpenRouter / Claude / OpenAI — AI Agents, Content Generation, Analysis")
+System_Ext(psi, "PageSpeed Insights", "API — Core Web Vitals (Lab & CrUX field data)")
+System_Ext(perplexity, "Perplexity / Gemini / ChatGPT Search", "API — GEO visibility tracking")
+
+Rel(user, frontend, "HTTPS", "Dashboard, Reports, Approvals")
+Rel(developer, backend, "HTTPS + API Key", "MCP Tool Registration, Webhooks")
+Rel(frontend, backend, "HTTPS /api/v1", "REST API, WebSocket (realtime)")
+Rel(backend, workers, "Redis/BullMQ", "Job Queues (crawl, sync, agents, workflows)")
+Rel(workers, gsc, "HTTPS/OAuth", "Incremental Search Performance Sync")
+Rel(workers, ga4, "HTTPS/OAuth", "Analytics Data Ingestion")
+Rel(workers, shopify, "HTTPS/OAuth", "Product/Page Import & Controlled Updates")
+Rel(workers, wp, "HTTPS/REST", "Content Import & Controlled Updates")
+Rel(workers, llm, "HTTPS", "AI Agent Execution, Content Analysis")
+Rel(workers, psi, "HTTPS", "Core Web Vitals Collection")
+Rel(workers, perplexity, "HTTPS", "GEO Brand Visibility Checks")
+Rel(backend, frontend, "HTTPS", "Server Components, API Responses")

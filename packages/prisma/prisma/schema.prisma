@@ -1,0 +1,1428 @@
+// SEO Intelligence Platform — Prisma schema (Phase 0, validated)
+// Conventions: PascalCase models, snake_case tables via @@map, organizationId on every tenant-scoped model.
+// Soft delete via deletedAt (filtered by Prisma client extension). Optimistic locking via version where noted.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// CORE & MULTI-TENANCY
+// ============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  passwordHash  String?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  accounts              Account[]
+  sessions              Session[]
+  memberships           OrganizationMember[]
+  auditLogs             AuditLog[]          @relation("UserAuditLogs")
+  notifications         Notification[]      @relation("UserNotifications")
+  approvalsRequested    WorkflowApproval[]  @relation("WorkflowApprovalRequester")
+  approvalsApproved     WorkflowApproval[]  @relation("WorkflowApprovalApprover")
+  seoIssuesAssigned     SeoIssue[]          @relation("SeoIssueAssignee")
+  recommendationsAssigned Recommendation[]  @relation("RecommendationAssignee")
+
+  @@index([email])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Organization {
+  id                   String    @id @default(cuid())
+  name                 String
+  slug                 String    @unique
+  logo                 String?
+  settings             Json      @default("{}")
+  plan                 Plan      @default(FREE)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+
+  members                OrganizationMember[]
+  projects               Project[]
+  websites               Website[]
+  websitePages           WebsitePage[]
+  crawlSessions          CrawlSession[]
+  crawlResults           CrawlResult[]
+  seoIssues              SeoIssue[]
+  seoAudits              SeoAudit[]
+  keywords               Keyword[]
+  keywordGroups          KeywordGroup[]
+  keywordGroupKeywords   KeywordGroupKeyword[]
+  keywordRankings        KeywordRanking[]
+  competitors            Competitor[]
+  backlinks              Backlink[]
+  keywordGaps            KeywordGap[]
+  contentAnalyses        ContentAnalysis[]
+  structuredDataAnalyses StructuredDataAnalysis[]
+  searchPerformance      SearchPerformance[]
+  searchQueries          SearchQuery[]
+  searchPages            SearchPage[]
+  aiVisibilityChecks     AiVisibilityCheck[]
+  aiVisibilityResults    AiVisibilityResult[]
+  integrations           Integration[]
+  apiCredentials         ApiCredential[]
+  workflows              Workflow[]
+  workflowExecutions     WorkflowExecution[]
+  workflowStepExecutions WorkflowStepExecution[]
+  workflowApprovals      WorkflowApproval[]
+  agents                 Agent[]
+  agentExecutions        AgentExecution[]
+  recommendations        Recommendation[]
+  recommendationActions  RecommendationAction[]
+  auditLogs              AuditLog[]
+  subscriptions          Subscription[]
+  notifications          Notification[]
+  reports                Report[]
+
+  @@index([slug])
+  @@index([plan])
+  @@index([deletedAt])
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  roleId         String
+  joinedAt       DateTime @default(now())
+  invitedBy      String?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model Role {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  description String?
+  permissions Permission[]
+  members     OrganizationMember[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  roles       Role[]
+  createdAt   DateTime @default(now())
+
+  @@map("permissions")
+}
+
+model Subscription {
+  id                   String   @id @default(cuid())
+  organizationId       String
+  stripeSubscriptionId String   @unique
+  stripePriceId        String
+  status               String
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?
+  action         String
+  entity         String
+  entityId       String
+  diff           Json?
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("UserAuditLogs", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id             String    @id @default(cuid())
+  organizationId String
+  userId         String?
+  type           String
+  title          String
+  message        String    @db.Text
+  data           Json      @default("{}")
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId, readAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model Report {
+  id             String         @id @default(cuid())
+  organizationId String
+  name           String
+  type           ReportType
+  format         ReportFormat[]
+  config         Json
+  status         ReportStatus   @default(PENDING)
+  fileUrl        String?
+  generatedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([type])
+  @@map("reports")
+}
+
+enum Plan {
+  FREE
+  STARTER
+  PROFESSIONAL
+  AGENCY
+}
+
+enum ReportType {
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum ReportFormat {
+  PDF
+  CSV
+  XLSX
+  DASHBOARD
+}
+
+enum ReportStatus {
+  PENDING
+  GENERATING
+  COMPLETED
+  FAILED
+}
+
+// ============================================================================
+// PROJECTS & CRAWL
+// ============================================================================
+
+model Project {
+  id             String        @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?       @db.Text
+  type           ProjectType   @default(ECOMMERCE)
+  status         ProjectStatus @default(ACTIVE)
+  settings       Json          @default("{}")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  websites          Website[]
+  crawlSessions     CrawlSession[]
+  keywords          Keyword[]
+  keywordGroups     KeywordGroup[]
+  competitors       Competitor[]
+  workflows         Workflow[]
+  workflowExecutions WorkflowExecution[]
+  agents            Agent[]
+  agentExecutions   AgentExecution[]
+  recommendations   Recommendation[]
+  aiVisibilityChecks   AiVisibilityCheck[]
+  aiVisibilityResults  AiVisibilityResult[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("projects")
+}
+
+model Website {
+  id             String        @id @default(cuid())
+  projectId      String
+  organizationId String
+  url            String
+  name           String
+  type           WebsiteType   @default(MAIN)
+  sitemapUrl     String?
+  robotsTxtUrl   String?
+  settings       Json          @default("{}")
+  status         WebsiteStatus @default(ACTIVE)
+  lastCrawledAt  DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  project           Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  organization      Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  pages             WebsitePage[]
+  crawlSessions     CrawlSession[]
+  seoIssues         SeoIssue[]
+  seoAudits         SeoAudit[]
+  contentAnalyses   ContentAnalysis[]
+  structuredData    StructuredDataAnalysis[]
+  searchPerformance SearchPerformance[]
+  searchQueries     SearchQuery[]
+  searchPages       SearchPage[]
+  keywordRankings   KeywordRanking[]
+  recommendations   Recommendation[]
+
+  @@unique([projectId, url])
+  @@index([projectId])
+  @@index([organizationId])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("websites")
+}
+
+model WebsitePage {
+  id               String     @id @default(cuid())
+  websiteId        String
+  organizationId   String
+  url              String     @db.Text
+  canonicalUrl     String?    @db.Text
+  depth            Int        @default(0)
+  statusCode       Int?
+  contentType      String?
+  title            String?    @db.Text
+  metaDescription  String?    @db.Text
+  h1               String?    @db.Text
+  headings         Json       @default("[]")
+  wordCount        Int        @default(0)
+  internalLinks    Int        @default(0)
+  externalLinks    Int        @default(0)
+  imagesTotal      Int        @default(0)
+  imagesMissingAlt Int        @default(0)
+  loadTimeMs       Int?
+  renderType       RenderType @default(STATIC)
+  crawledAt        DateTime?
+  hash             String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  deletedAt        DateTime?
+
+  website           Website                  @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  organization      Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  crawlResults      CrawlResult[]
+  seoIssues         SeoIssue[]
+  contentAnalysis   ContentAnalysis?
+  structuredData    StructuredDataAnalysis?
+  searchPerformance SearchPerformance[]
+  keywordRankings   KeywordRanking[]
+  recommendations   Recommendation[]
+
+  @@unique([websiteId, url])
+  @@index([websiteId])
+  @@index([organizationId])
+  @@index([statusCode])
+  @@index([crawledAt])
+  @@index([depth])
+  @@index([deletedAt])
+  @@index([hash])
+  @@map("website_pages")
+}
+
+model CrawlSession {
+  id             String      @id @default(cuid())
+  websiteId      String
+  organizationId String
+  projectId      String
+  status         CrawlStatus @default(PENDING)
+  config         Json        @default("{}")
+  stats          Json        @default("{}")
+  startedAt      DateTime?
+  completedAt    DateTime?
+  error          String?     @db.Text
+  version        Int         @default(1)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deletedAt      DateTime?
+
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  results      CrawlResult[]
+  issues       SeoIssue[]
+  audits       SeoAudit[]
+
+  @@index([websiteId])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([status])
+  @@index([startedAt])
+  @@index([deletedAt])
+  @@map("crawl_sessions")
+}
+
+model CrawlResult {
+  id             String   @id @default(cuid())
+  crawlSessionId String
+  organizationId String
+  pageId         String
+  url            String   @db.Text
+  statusCode     Int
+  redirectChain  Json     @default("[]")
+  finalUrl       String?  @db.Text
+  responseTimeMs Int
+  contentLength  Int
+  contentHash    String
+  headers        Json     @default("{}")
+  htmlSnapshot   String?
+  screenshot     String?
+  error          String?  @db.Text
+  crawledAt      DateTime @default(now())
+
+  crawlSession CrawlSession @relation(fields: [crawlSessionId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  page         WebsitePage  @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([crawlSessionId])
+  @@index([organizationId])
+  @@index([pageId])
+  @@index([statusCode])
+  @@index([crawledAt])
+  @@map("crawl_results")
+}
+
+model SeoIssue {
+  id             String        @id @default(cuid())
+  organizationId String
+  crawlSessionId String?
+  pageId         String?
+  websiteId      String
+  type           String
+  category       IssueCategory @default(TECHNICAL)
+  severity       Severity      @default(MEDIUM)
+  title          String
+  description    String        @db.Text
+  technicalProof Json          @default("{}")
+  solution       String        @db.Text
+  impact         String?
+  effort         EffortLevel?
+  status         IssueStatus   @default(OPEN)
+  assigneeId     String?
+  detectedAt     DateTime      @default(now())
+  resolvedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  crawlSession    CrawlSession?   @relation(fields: [crawlSessionId], references: [id], onDelete: SetNull)
+  page            WebsitePage?    @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  website         Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  assignee        User?           @relation("SeoIssueAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  recommendations Recommendation[]
+
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([crawlSessionId])
+  @@index([pageId])
+  @@index([type])
+  @@index([severity])
+  @@index([status])
+  @@index([detectedAt])
+  @@map("seo_issues")
+}
+
+model SeoAudit {
+  id             String   @id @default(cuid())
+  crawlSessionId String
+  organizationId String
+  websiteId      String
+  score          Int
+  breakdown      Json     @default("{}")
+  issueCounts    Json     @default("{}")
+  completedAt    DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  crawlSession CrawlSession @relation(fields: [crawlSessionId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([crawlSessionId])
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([completedAt])
+  @@map("seo_audits")
+}
+
+enum ProjectType {
+  ECOMMERCE
+  SAAS
+  CONTENT
+  LOCAL
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+  MAINTENANCE
+}
+
+enum WebsiteType {
+  MAIN
+  SUBDOMAIN
+  STAGING
+}
+
+enum WebsiteStatus {
+  ACTIVE
+  PAUSED
+  ERROR
+}
+
+enum RenderType {
+  STATIC
+  JAVASCRIPT
+}
+
+enum CrawlStatus {
+  PENDING
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum IssueCategory {
+  TECHNICAL
+  ONPAGE
+  CONTENT
+  PERFORMANCE
+  STRUCTURED_DATA
+  SECURITY
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum EffortLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  FIXED
+  IGNORED
+  FALSE_POSITIVE
+}
+
+// ============================================================================
+// SEO & CONTENT
+// ============================================================================
+
+model Keyword {
+  id             String       @id @default(cuid())
+  organizationId String
+  projectId      String
+  term           String
+  language       String       @default("en")
+  country        String       @default("US")
+  intent         SearchIntent @default(INFORMATIONAL)
+  difficulty     Int?
+  volume         Int?
+  cpc            Float?
+  tags           String[]     @default([])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project         Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  groups          KeywordGroupKeyword[]
+  rankings        KeywordRanking[]
+  gaps            KeywordGap[]
+  recommendations Recommendation[]
+
+  @@unique([organizationId, projectId, term, language, country])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([intent])
+  @@index([volume])
+  @@index([deletedAt])
+  @@map("keywords")
+}
+
+model KeywordGroup {
+  id             String   @id @default(cuid())
+  organizationId String
+  projectId      String
+  name           String
+  description    String?  @db.Text
+  color          String?
+  parentId       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent       KeywordGroup?         @relation("KeywordGroupHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children     KeywordGroup[]        @relation("KeywordGroupHierarchy")
+  keywords     KeywordGroupKeyword[]
+
+  @@unique([organizationId, projectId, name])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([parentId])
+  @@index([deletedAt])
+  @@map("keyword_groups")
+}
+
+model KeywordGroupKeyword {
+  id             String   @id @default(cuid())
+  organizationId String
+  groupId        String
+  keywordId      String
+  addedAt        DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  group        KeywordGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  keyword      Keyword      @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, keywordId])
+  @@index([organizationId])
+  @@index([keywordId])
+  @@map("keyword_group_keywords")
+}
+
+model KeywordRanking {
+  id               String   @id @default(cuid())
+  organizationId   String
+  keywordId        String
+  pageId           String?
+  websiteId        String
+  position         Int?
+  previousPosition Int?
+  url              String?  @db.Text
+  title            String?  @db.Text
+  snippet          String?  @db.Text
+  features         String[] @default([])
+  searchVolume     Int?
+  checkedAt        DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  keyword      Keyword      @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  page         WebsitePage? @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([keywordId, checkedAt])
+  @@index([organizationId])
+  @@index([keywordId])
+  @@index([websiteId])
+  @@index([pageId])
+  @@index([position])
+  @@index([checkedAt])
+  @@map("keyword_rankings")
+}
+
+model Competitor {
+  id             String         @id @default(cuid())
+  organizationId String
+  projectId      String
+  name           String
+  domain         String
+  type           CompetitorType @default(DIRECT)
+  settings       Json           @default("{}")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  backlinks    Backlink[]
+  keywordGaps  KeywordGap[]
+
+  @@unique([organizationId, projectId, domain])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([deletedAt])
+  @@map("competitors")
+}
+
+model Backlink {
+  id              String         @id @default(cuid())
+  organizationId  String
+  competitorId    String?
+  sourceUrl       String         @db.Text
+  targetUrl       String         @db.Text
+  anchorText      String?        @db.Text
+  linkType        LinkType       @default(DOFOLLOW)
+  domainAuthority Int?
+  pageAuthority   Int?
+  spamScore       Int?
+  firstSeen       DateTime
+  lastSeen        DateTime
+  lostAt          DateTime?
+  status          BacklinkStatus @default(ACTIVE)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  competitor   Competitor?  @relation(fields: [competitorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([competitorId])
+  @@index([sourceUrl])
+  @@index([targetUrl])
+  @@index([status])
+  @@index([lastSeen])
+  @@map("backlinks")
+}
+
+model KeywordGap {
+  id                 String   @id @default(cuid())
+  organizationId     String
+  competitorId       String
+  keywordId          String
+  competitorPosition Int?
+  ourPosition        Int?
+  gapType            GapType
+  createdAt          DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  competitor   Competitor   @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  keyword      Keyword      @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+
+  @@unique([competitorId, keywordId])
+  @@index([organizationId])
+  @@index([gapType])
+  @@map("keyword_gaps")
+}
+
+model ContentAnalysis {
+  id               String   @id @default(cuid())
+  pageId           String
+  organizationId   String
+  websiteId        String
+  readabilityScore Float?
+  contentGrade     String?
+  wordCount        Int
+  headingStructure Json     @default("{}")
+  keywordDensity   Json     @default("{}")
+  topics           String[] @default([])
+  entities         Json     @default("[]")
+  aeoScore         Int?
+  geoScore         Int?
+  recommendations  Json     @default("[]")
+  analyzedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  page         WebsitePage  @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId])
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([analyzedAt])
+  @@map("content_analyses")
+}
+
+model StructuredDataAnalysis {
+  id                  String   @id @default(cuid())
+  pageId              String
+  organizationId      String
+  websiteId           String
+  schemas             Json     @default("[]")
+  validSchemas        String[] @default([])
+  invalidSchemas      Json     @default("[]")
+  eligibleRichResults String[] @default([])
+  warnings            Json     @default("[]")
+  analyzedAt          DateTime @default(now())
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  page         WebsitePage  @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId])
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([analyzedAt])
+  @@map("structured_data_analyses")
+}
+
+enum SearchIntent {
+  INFORMATIONAL
+  NAVIGATIONAL
+  COMMERCIAL
+  TRANSACTIONAL
+}
+
+enum CompetitorType {
+  DIRECT
+  INDIRECT
+  ASPIRATIONAL
+}
+
+enum LinkType {
+  DOFOLLOW
+  NOFOLLOW
+  UGC
+  SPONSORED
+}
+
+enum BacklinkStatus {
+  ACTIVE
+  LOST
+  NEW
+}
+
+enum GapType {
+  WE_RANK_THEY_DONT
+  THEY_RANK_WE_DONT
+  BOTH_RANK_DIFFERENT
+}
+
+// ============================================================================
+// ANALYTICS & GEO
+// ============================================================================
+
+model SearchPerformance {
+  id             String     @id @default(cuid())
+  organizationId String
+  websiteId      String
+  pageId         String?
+  date           DateTime   @db.Date
+  clicks         Int        @default(0)
+  impressions    Int        @default(0)
+  ctr            Float      @default(0)
+  position       Float      @default(0)
+  country        String     @default("USA")
+  device         DeviceType @default(DESKTOP)
+  searchType     SearchType @default(WEB)
+  createdAt      DateTime   @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  page         WebsitePage? @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, websiteId, pageId, date, country, device, searchType])
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([pageId])
+  @@index([date])
+  @@map("search_performance")
+}
+
+model SearchQuery {
+  id             String     @id @default(cuid())
+  organizationId String
+  websiteId      String
+  query          String
+  clicks         Int        @default(0)
+  impressions    Int        @default(0)
+  ctr            Float      @default(0)
+  position       Float      @default(0)
+  date           DateTime   @db.Date
+  country        String     @default("USA")
+  device         DeviceType @default(DESKTOP)
+  createdAt      DateTime   @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, websiteId, query, date, country, device])
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([date])
+  @@index([clicks])
+  @@index([impressions])
+  @@map("search_queries")
+}
+
+model SearchPage {
+  id             String     @id @default(cuid())
+  organizationId String
+  websiteId      String
+  pageUrl        String     @db.Text
+  clicks         Int        @default(0)
+  impressions    Int        @default(0)
+  ctr            Float      @default(0)
+  position       Float      @default(0)
+  date           DateTime   @db.Date
+  country        String     @default("USA")
+  device         DeviceType @default(DESKTOP)
+  createdAt      DateTime   @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, websiteId, pageUrl, date, country, device])
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([date])
+  @@map("search_pages")
+}
+
+model AiVisibilityCheck {
+  id                 String    @id @default(cuid())
+  organizationId     String
+  projectId          String
+  engine             AiEngine
+  query              String
+  prompt             String    @db.Text
+  response           String    @db.Text
+  citations          Json      @default("[]")
+  brandMentioned     Boolean   @default(false)
+  competitorMentions Json      @default("[]")
+  sentiment          Sentiment?
+  checkedAt          DateTime  @default(now())
+  createdAt          DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([engine])
+  @@index([checkedAt])
+  @@map("ai_visibility_checks")
+}
+
+model AiVisibilityResult {
+  id                   String   @id @default(cuid())
+  organizationId       String
+  projectId            String
+  engine               AiEngine
+  date                 DateTime @db.Date
+  visibilityScore      Float    @default(0)
+  mentionCount         Int      @default(0)
+  citationCount        Int      @default(0)
+  sentimentScore       Float    @default(0)
+  competitorComparison Json     @default("{}")
+  createdAt            DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, projectId, engine, date])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([engine])
+  @@index([date])
+  @@map("ai_visibility_results")
+}
+
+enum DeviceType {
+  DESKTOP
+  MOBILE
+  TABLET
+}
+
+enum SearchType {
+  WEB
+  IMAGE
+  VIDEO
+  NEWS
+}
+
+enum AiEngine {
+  PERPLEXITY
+  GEMINI
+  CHATGPT_SEARCH
+  CLAUDE
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+// ============================================================================
+// INTEGRATIONS & AI
+// ============================================================================
+
+model Integration {
+  id             String            @id @default(cuid())
+  organizationId String
+  type           IntegrationType
+  name           String
+  config         Json              @default("{}")
+  status         IntegrationStatus @default(PENDING)
+  lastSyncAt     DateTime?
+  lastError      String?           @db.Text
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  credentials  ApiCredential[]
+
+  @@unique([organizationId, type, name])
+  @@index([organizationId])
+  @@index([type])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("integrations")
+}
+
+model ApiCredential {
+  id             String    @id @default(cuid())
+  organizationId String
+  integrationId  String
+  name           String
+  encryptedData  String    @db.Text
+  iv             String
+  authTag        String
+  scopes         String[]  @default([])
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration  Integration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([integrationId])
+  @@index([expiresAt])
+  @@index([deletedAt])
+  @@map("api_credentials")
+}
+
+model Workflow {
+  id             String         @id @default(cuid())
+  organizationId String
+  projectId      String?
+  name           String
+  description    String?        @db.Text
+  definition     Json
+  version        Int            @default(1)
+  status         WorkflowStatus @default(DRAFT)
+  isTemplate     Boolean        @default(false)
+  tags           String[]       @default([])
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  executions   WorkflowExecution[]
+  approvals    WorkflowApproval[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([status])
+  @@index([isTemplate])
+  @@index([deletedAt])
+  @@map("workflows")
+}
+
+model WorkflowExecution {
+  id             String          @id @default(cuid())
+  workflowId     String
+  organizationId String
+  projectId      String?
+  status         ExecutionStatus @default(PENDING)
+  currentNodeId  String?
+  input          Json            @default("{}")
+  output         Json            @default("{}")
+  context        Json            @default("{}")
+  startedAt      DateTime?
+  completedAt    DateTime?
+  error          String?         @db.Text
+  version        Int             @default(1)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  workflow     Workflow                @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?                @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  steps        WorkflowStepExecution[]
+  approvals    WorkflowApproval[]
+  agentExecutions AgentExecution[]
+
+  @@index([workflowId])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([status])
+  @@index([startedAt])
+  @@map("workflow_executions")
+}
+
+model WorkflowStepExecution {
+  id             String          @id @default(cuid())
+  executionId    String
+  organizationId String
+  nodeId         String
+  nodeType       String
+  name           String
+  status         ExecutionStatus @default(PENDING)
+  input          Json            @default("{}")
+  output         Json            @default("{}")
+  error          String?         @db.Text
+  retryCount     Int             @default(0)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  execution    WorkflowExecution  @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  approvals    WorkflowApproval[]
+
+  @@index([executionId])
+  @@index([organizationId])
+  @@index([nodeId])
+  @@index([status])
+  @@map("workflow_step_executions")
+}
+
+model WorkflowApproval {
+  id             String         @id @default(cuid())
+  workflowId     String
+  executionId    String?
+  organizationId String
+  stepExecutionId String?
+  title          String
+  description    String         @db.Text
+  beforeState    Json           @default("{}")
+  afterState     Json           @default("{}")
+  status         ApprovalStatus @default(PENDING)
+  requestedBy    String
+  approvedBy     String?
+  approvedAt     DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  workflow      Workflow             @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  execution     WorkflowExecution?   @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  organization  Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stepExecution WorkflowStepExecution? @relation(fields: [stepExecutionId], references: [id], onDelete: SetNull)
+  requester     User                 @relation("WorkflowApprovalRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  approver      User?                @relation("WorkflowApprovalApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([workflowId])
+  @@index([executionId])
+  @@index([organizationId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("workflow_approvals")
+}
+
+model Agent {
+  id             String    @id @default(cuid())
+  organizationId String
+  projectId      String?
+  name           String
+  type           AgentType
+  description    String?   @db.Text
+  systemPrompt   String    @db.Text
+  capabilities   Json      @default("[]")
+  config         Json      @default("{}")
+  isActive       Boolean   @default(true)
+  isSystem       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  executions   AgentExecution[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([type])
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("agents")
+}
+
+model AgentExecution {
+  id                  String          @id @default(cuid())
+  agentId             String
+  organizationId      String
+  projectId           String?
+  workflowExecutionId String?
+  input               Json            @default("{}")
+  output              Json            @default("{}")
+  tokensUsed          Json            @default("{}")
+  costUsd             Float           @default(0)
+  status              ExecutionStatus @default(PENDING)
+  error               String?         @db.Text
+  startedAt           DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  agent             Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project           Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  workflowExecution WorkflowExecution? @relation(fields: [workflowExecutionId], references: [id], onDelete: SetNull)
+
+  @@index([agentId])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([workflowExecutionId])
+  @@index([status])
+  @@index([startedAt])
+  @@map("agent_executions")
+}
+
+model Recommendation {
+  id             String               @id @default(cuid())
+  organizationId String
+  projectId      String?
+  websiteId      String?
+  pageId         String?
+  keywordId      String?
+  seoIssueId     String?
+  type           RecommendationType
+  title          String
+  description    String               @db.Text
+  rationale      String               @db.Text
+  impactScore    Int                  @default(0)
+  effortScore    Int                  @default(0)
+  priority       Priority             @default(MEDIUM)
+  status         RecommendationStatus @default(PENDING)
+  assigneeId     String?
+  dueDate        DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?               @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  website      Website?               @relation(fields: [websiteId], references: [id], onDelete: SetNull)
+  page         WebsitePage?           @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  keyword      Keyword?               @relation(fields: [keywordId], references: [id], onDelete: SetNull)
+  seoIssue     SeoIssue?              @relation(fields: [seoIssueId], references: [id], onDelete: SetNull)
+  assignee     User?                  @relation("RecommendationAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  actions      RecommendationAction[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([websiteId])
+  @@index([pageId])
+  @@index([keywordId])
+  @@index([seoIssueId])
+  @@index([type])
+  @@index([priority])
+  @@index([status])
+  @@index([assigneeId])
+  @@index([createdAt])
+  @@map("recommendations")
+}
+
+model RecommendationAction {
+  id               String       @id @default(cuid())
+  recommendationId String
+  organizationId   String
+  type             ActionType
+  target           String
+  payload          Json         @default("{}")
+  status           ActionStatus @default(PENDING)
+  result           Json         @default("{}")
+  error            String?      @db.Text
+  executedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  recommendation Recommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([recommendationId])
+  @@index([organizationId])
+  @@index([type])
+  @@index([status])
+  @@map("recommendation_actions")
+}
+
+enum IntegrationType {
+  GSC
+  GA4
+  SHOPIFY
+  WORDPRESS
+  PAGESPEED
+  AHREFS
+  SEMRUSH
+}
+
+enum IntegrationStatus {
+  PENDING
+  CONNECTED
+  ERROR
+  EXPIRED
+  DISCONNECTED
+}
+
+enum WorkflowStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  WAITING_APPROVAL
+  COMPLETED
+  FAILED
+  CANCELLED
+  ROLLED_BACK
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum AgentType {
+  TECHNICAL_SEO
+  KEYWORD_RESEARCH
+  CONTENT_SEO
+  COMPETITOR_ANALYSIS
+  ECOMMERCE_SEO
+  GEO
+  SEO_STRATEGY
+}
+
+enum RecommendationType {
+  FIX_ISSUE
+  CREATE_CONTENT
+  OPTIMIZE_PAGE
+  TARGET_KEYWORD
+  UPDATE_SCHEMA
+  DISAVOW_LINK
+}
+
+enum Priority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum RecommendationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  IN_PROGRESS
+  COMPLETED
+  DEFERRED
+}
+
+enum ActionType {
+  CMS_UPDATE
+  CONTENT_CREATE
+  SCHEMA_INJECT
+  LINK_DISAVOW
+  WORKFLOW_TRIGGER
+}
+
+enum ActionStatus {
+  PENDING
+  EXECUTING
+  COMPLETED
+  FAILED
+  ROLLED_BACK
+}
