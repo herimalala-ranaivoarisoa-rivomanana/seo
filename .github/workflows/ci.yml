@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: seo
+          POSTGRES_PASSWORD: seo_dev
+          POSTGRES_DB: seo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U seo -d seo"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://seo:seo_dev@localhost:5432/seo?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-secret-at-least-32-characters-long
+      ENCRYPTION_MASTER_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @seo/prisma exec prisma generate
+
+      - name: Apply migrations
+        run: pnpm --filter @seo/prisma exec prisma migrate deploy
+
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Seed RBAC reference data
+        run: pnpm db:seed
+
+      - name: Run tests (unit + integration)
+        run: pnpm test
+
+      - name: Typecheck
+        run: pnpm typecheck

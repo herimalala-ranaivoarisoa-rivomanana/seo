@@ -1,0 +1,80 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, UnauthorizedException } from "@nestjs/common";
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { loginSchema, refreshSchema, registerSchema, type LoginInput, type RefreshInput, type RegisterInput } from "@seo/validators";
+import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { Public } from "../common/decorators/public.decorator";
+import { zodPipe } from "../common/pipes/zod-validation.pipe";
+import type { AuthenticatedUser } from "../common/types/authenticated-request";
+import { UsersService } from "../users/users.service";
+import { AuthService } from "./auth.service";
+
+const credentialsBody = {
+  schema: {
+    type: "object",
+    properties: {
+      email: { type: "string", format: "email", example: "you@company.com" },
+      password: { type: "string", format: "password", example: "supersecret1" },
+    },
+    required: ["email", "password"],
+  },
+};
+
+/** Authentication endpoints: register, login, refresh rotation, logout, me. */
+@ApiTags("auth")
+@Controller("auth")
+export class AuthController {
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(UsersService) private readonly users: UsersService,
+  ) {}
+
+  @Public()
+  @Post("register")
+  @ApiOperation({ summary: "Register a user and create their first organization (OWNER)" })
+  @ApiBody(credentialsBody)
+  @ApiResponse({ status: 201, description: "Account created; returns token pair + organization" })
+  @ApiResponse({ status: 409, description: "Email already registered" })
+  async register(
+    @Body(zodPipe(registerSchema)) input: RegisterInput,
+  ): Promise<Awaited<ReturnType<AuthService["register"]>>> {
+    return this.auth.register(input);
+  }
+
+  @Public()
+  @Post("login")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Email/password login" })
+  @ApiBody(credentialsBody)
+  @ApiResponse({ status: 200, description: "Token pair issued" })
+  @ApiResponse({ status: 401, description: "Invalid credentials" })
+  async login(@Body(zodPipe(loginSchema)) input: LoginInput): Promise<Awaited<ReturnType<AuthService["login"]>>> {
+    return this.auth.login(input);
+  }
+
+  @Public()
+  @Post("refresh")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Rotate a refresh token (single-use)" })
+  async refresh(@Body(zodPipe(refreshSchema)) input: RefreshInput): Promise<Awaited<ReturnType<AuthService["refresh"]>>> {
+    return this.auth.refresh(input.refreshToken);
+  }
+
+  @Post("logout")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Revoke the current session" })
+  async logout(@CurrentUser() user: AuthenticatedUser | undefined): Promise<{ ok: true }> {
+    await this.auth.logout(user?.sessionId);
+    return { ok: true };
+  }
+
+  @Get("me")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Current user profile with organization memberships" })
+  async me(@CurrentUser() user: AuthenticatedUser | undefined): Promise<NonNullable<Awaited<ReturnType<UsersService["getProfile"]>>>> {
+    if (!user) throw new UnauthorizedException("Authentication required");
+    const profile = await this.users.getProfile(user.userId);
+    if (!profile) throw new UnauthorizedException("User no longer exists");
+    return profile;
+  }
+}

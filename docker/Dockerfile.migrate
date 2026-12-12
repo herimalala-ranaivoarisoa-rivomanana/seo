@@ -1,0 +1,15 @@
+# Migration runner: applies Prisma migrations and seeds RBAC reference data.
+FROM node:22-alpine AS base
+WORKDIR /repo
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+COPY package.json pnpm-workspace.yaml turbo.json tsconfig.base.json ./
+COPY packages ./packages
+COPY apps/api/package.json apps/api/tsconfig.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
+COPY apps/worker/package.json ./apps/worker/
+RUN pnpm install --no-frozen-lockfile --filter @seo/prisma... --filter @seo/types...
+COPY packages/prisma/prisma ./packages/prisma/prisma
+RUN pnpm --filter @seo/prisma exec prisma generate \
+  && pnpm --filter @seo/types build \
+  && pnpm --filter @seo/prisma build
+CMD ["sh", "-c", "pnpm --filter @seo/prisma exec prisma migrate deploy && node packages/prisma/dist/seed.js"]

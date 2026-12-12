@@ -1,0 +1,27 @@
+{
+  "name": "@seo/prisma",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "generate": "prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "seed": "node dist/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0",
+    "@seo/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "prisma": "5.22.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
+  }
+}

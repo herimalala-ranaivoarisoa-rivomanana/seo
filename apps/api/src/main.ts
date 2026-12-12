@@ -1,0 +1,46 @@
+import "reflect-metadata";
+import { NestFactory } from "@nestjs/core";
+import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import { randomUUID } from "node:crypto";
+import type { NextFunction, Request, Response } from "express";
+import { AppModule } from "./app.module";
+import { AppLoggerService } from "./common/logger/app-logger.service";
+import { loadConfig } from "./config/configuration";
+
+/**
+ * API bootstrap: `/api/v1` versioning, CORS for the web app, correlation-id
+ * middleware, structured Pino logging, and Swagger UI at `/api/docs`.
+ */
+async function bootstrap(): Promise<void> {
+  const config = loadConfig();
+  const logger = new AppLoggerService();
+  const app = await NestFactory.create(AppModule, { logger });
+  app.setGlobalPrefix("api/v1");
+  app.enableCors({ origin: config.BACKEND_CORS_ORIGIN, credentials: true });
+
+  // Correlation id propagation (ADR-008): honor inbound, else mint one.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const inbound = req.header("x-request-id");
+    const requestId = inbound && inbound.trim().length > 0 ? inbound.trim() : randomUUID();
+    (req as Request & { requestId?: string }).requestId = requestId;
+    res.setHeader("x-request-id", requestId);
+    next();
+  });
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle("SEO Intelligence Platform API")
+    .setDescription("Multi-tenant SEO intelligence API (Phase 1 foundations).")
+    .setVersion("1.0.0")
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup("api/docs", app, document);
+
+  await app.listen(config.BACKEND_PORT);
+  logger.log(`SEO API listening on port ${config.BACKEND_PORT} (docs: /api/docs)`, "Bootstrap");
+}
+
+bootstrap().catch((error: unknown) => {
+  console.error("[seo-api] bootstrap failed", error);
+  process.exit(1);
+});
