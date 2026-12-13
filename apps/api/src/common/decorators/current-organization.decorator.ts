@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from "@nestjs/common";
-import type { OrganizationContextInfo } from "../types/authenticated-request";
+import type { OrganizationContextInfo } from "../types/authenticated-request.js";
 
 /** Injects the organization context set by OrganizationGuard (id, role, permissions). */
 export const CurrentOrganization = createParamDecorator(

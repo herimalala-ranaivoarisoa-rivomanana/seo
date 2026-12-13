@@ -13,8 +13,8 @@ import type {
   UpdateMemberRoleInput,
   UpdateOrganizationInput,
 } from "@seo/validators";
-import { slugify, uniqueSlug } from "../common/utils/slug";
-import { PrismaService } from "../prisma/prisma.service";
+import { slugify, uniqueSlug } from "../common/utils/slug.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 
 /**
  * Organization and membership management.

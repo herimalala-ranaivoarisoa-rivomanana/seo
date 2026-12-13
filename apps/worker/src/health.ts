@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { Redis } from "ioredis";
 import type { Logger } from "pino";
-import { WORKER_QUEUES } from "./queues";
+import { WORKER_QUEUES } from "./queues.js";
 
 export interface WorkerHealthStatus {
   status: "ok" | "degraded";

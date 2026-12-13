@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Queue, QueueEvents, Worker } from "bullmq";
-import IORedis from "ioredis";
-import { parseBaseJob } from "../src/job";
-import { DEFAULT_JOB_OPTIONS, WORKER_QUEUES } from "../src/queues";
-import { checkWorkerHealth } from "../src/health";
+import { Redis } from "ioredis";
+import { parseBaseJob } from "../src/job.js";
+import { DEFAULT_JOB_OPTIONS, WORKER_QUEUES } from "../src/queues.js";
+import { checkWorkerHealth } from "../src/health.js";
 
 describe("parseBaseJob", () => {
   it("accepts a valid tenant envelope", () => {
@@ -32,7 +32,7 @@ const describeRedis = process.env.REDIS_URL ? describe : describe.skip;
 describeRedis("BullMQ Redis integration", () => {
   // BullMQ needs a dedicated connection per Queue/Worker/QueueEvents.
   const makeConnection = () =>
-    new IORedis(process.env.REDIS_URL as string, { maxRetriesPerRequest: null });
+    new Redis(process.env.REDIS_URL as string, { maxRetriesPerRequest: null });
   const queue = new Queue("crawl", { connection: makeConnection(), defaultJobOptions: DEFAULT_JOB_OPTIONS });
   const queueEvents = new QueueEvents("crawl", { connection: makeConnection() });
   const worker = new Worker(

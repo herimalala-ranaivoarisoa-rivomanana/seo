@@ -1,10 +1,10 @@
 import { ConflictException, Inject, Injectable, InternalServerErrorException, UnauthorizedException } from "@nestjs/common";
 import { hashPassword, verifyPassword } from "@seo/crypto";
 import type { LoginInput, RegisterInput } from "@seo/validators";
-import { slugify, uniqueSlug } from "../common/utils/slug";
-import { PrismaService } from "../prisma/prisma.service";
-import { UsersService } from "../users/users.service";
-import { TokenService, type TokenPair } from "./token.service";
+import { slugify, uniqueSlug } from "../common/utils/slug.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { UsersService } from "../users/users.service.js";
+import { TokenService, type TokenPair } from "./token.service.js";
 
 export interface AuthResult extends TokenPair {
   user: { id: string; email: string; name: string | null };

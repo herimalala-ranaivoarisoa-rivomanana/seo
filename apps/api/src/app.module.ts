@@ -1,15 +1,20 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
-import { AuthModule } from "./auth/auth.module";
-import { GlobalExceptionFilter } from "./common/filters/global-exception.filter";
-import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
-import { OrganizationContextInterceptor } from "./common/interceptors/organization-context.interceptor";
-import { AppLoggerService } from "./common/logger/app-logger.service";
-import { ZodValidationPipe } from "./common/pipes/zod-validation.pipe";
-import { ConfigModule } from "./config/config.module";
-import { HealthModule } from "./health/health.module";
-import { OrganizationsModule } from "./organizations/organizations.module";
-import { PrismaModule } from "./prisma/prisma.module";
+import { AuthModule } from "./auth/auth.module.js";
+import { GlobalExceptionFilter } from "./common/filters/global-exception.filter.js";
+import { JwtAuthGuard } from "./common/guards/jwt-auth.guard.js";
+import { OrganizationContextInterceptor } from "./common/interceptors/organization-context.interceptor.js";
+import { AppLoggerService } from "./common/logger/app-logger.service.js";
+import { ZodValidationPipe } from "./common/pipes/zod-validation.pipe.js";
+import { ConfigModule } from "./config/config.module.js";
+import { HealthModule } from "./health/health.module.js";
+import { IndexabilityModule } from "./indexability/indexability.module.js";
+import { KeywordResearchModule } from "./keywords/keyword-research.module.js";
+import { OrganizationsModule } from "./organizations/organizations.module.js";
+import { PrismaModule } from "./prisma/prisma.module.js";
+import { ProjectsModule } from "./projects/projects.module.js";
+import { UsersModule } from "./users/users.module.js";
+import { WebsitesModule } from "./websites/websites.module.js";
 
 /**
  * Root module. Global cross-cutting concerns (ADR-007/008):
@@ -20,7 +25,18 @@ import { PrismaModule } from "./prisma/prisma.module";
  * - OrganizationContextInterceptor (tenant ALS context)
  */
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule, OrganizationsModule, HealthModule],
+  imports: [
+    ConfigModule,
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    OrganizationsModule,
+    HealthModule,
+    ProjectsModule,
+    WebsitesModule,
+    IndexabilityModule,
+    KeywordResearchModule,
+  ],
   providers: [
     AppLoggerService,
     { provide: APP_GUARD, useClass: JwtAuthGuard },

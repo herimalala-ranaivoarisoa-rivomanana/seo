@@ -98,6 +98,16 @@ export function apiPost<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, { method: "POST", body: JSON.stringify(body) });
 }
 
+/** PATCH JSON helper. */
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+/** DELETE helper. */
+export function apiDelete<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" });
+}
+
 /** GET helper. */
 export function apiGet<T>(path: string): Promise<T> {
   return request<T>(path, { method: "GET" });
@@ -111,4 +121,313 @@ export function fetchMe(): Promise<UserProfile> {
 /** Tenant-scoped usage counters (`GET /organizations/:id/usage`). */
 export function fetchOrganizationUsage(organizationId: string): Promise<OrganizationUsage> {
   return apiGet<OrganizationUsage>(`/organizations/${organizationId}/usage`);
+}
+
+// ============================================================================
+// Phase 2 — Module 1: Projects, Websites, Crawl Visualizer, Indexability, Keywords
+// ============================================================================
+
+export interface CursorPage<T> {
+  items: T[];
+  nextCursor: string | null;
+  prevCursor: string | null;
+  hasNext: boolean;
+  hasPrevious: boolean;
+}
+
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  description: string | null;
+  type: string;
+  status: string;
+  createdAt: string;
+  _count?: { websites: number; crawlSessions: number; keywords?: number };
+}
+
+export interface WebsiteRecord {
+  id: string;
+  projectId: string;
+  url: string;
+  name: string;
+  type: string;
+  status: string;
+  lastCrawledAt: string | null;
+  createdAt: string;
+  _count?: { pages: number; crawlSessions: number };
+}
+
+export interface WebsitePageRecord {
+  id: string;
+  websiteId: string;
+  url: string;
+  canonicalUrl: string | null;
+  depth: number;
+  statusCode: number | null;
+  title: string | null;
+  metaRobots?: string | null;
+  xRobotsTag?: string | null;
+  isIndexable?: boolean;
+  inboundLinks?: number;
+  internalLinks?: number;
+  website?: { id: string; name: string; url: string };
+}
+
+export interface CrawlTreeNode {
+  id: string;
+  url: string;
+  path: string;
+  depth: number;
+  statusCode: number | null;
+  title: string | null;
+  children: CrawlTreeNode[];
+}
+
+export interface CrawlTreeResponse {
+  websiteId: string;
+  totalPages: number;
+  maxDepth: number;
+  roots: CrawlTreeNode[];
+}
+
+export interface CrawlGraphResponse {
+  websiteId: string;
+  nodes: Array<{
+    id: string;
+    url: string;
+    title: string | null;
+    depth: number;
+    statusCode: number | null;
+    canonicalUrl: string | null;
+    finalUrl: string | null;
+    redirectChain: Array<{ url: string; statusCode?: number }>;
+    inboundLinks: number;
+    outboundLinks: number;
+  }>;
+  edges: Array<{ fromPageId: string; toPageId: string; anchorText: string | null }>;
+  summary: { pages: number; internalLinks: number; brokenPages: number; redirectedPages: number; orphanPages: number };
+}
+
+export interface CrawlSessionRecord {
+  id: string;
+  websiteId: string;
+  status: string;
+  stats: Record<string, unknown>;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  _count?: { results: number; issues: number };
+}
+
+export interface IndexabilityIssue {
+  type: string;
+  category: string;
+  severity: string;
+  title: string;
+  description: string;
+  technicalProof: Record<string, unknown>;
+  solution: string;
+  impact?: string | null;
+  effort?: string | null;
+}
+
+export interface IndexabilityEvaluation {
+  pageId: string;
+  url: string;
+  depth: number;
+  effectiveStatusCode: number | null;
+  indexable: boolean;
+  blockedBy: string[];
+  canonicalUrl: string | null;
+  isOrphan: boolean;
+  inboundLinks: number;
+  issues: IndexabilityIssue[];
+}
+
+export interface IndexabilityResponse {
+  websiteId: string;
+  generatedAt: string;
+  summary: {
+    totalPages: number;
+    indexablePages: number;
+    blockedPages: number;
+    orphanPages: number;
+    pagesWithIssues: number;
+    totalIssues: number;
+  };
+  pages: IndexabilityEvaluation[];
+}
+
+export type SearchIntentValue = "INFORMATIONAL" | "NAVIGATIONAL" | "COMMERCIAL" | "TRANSACTIONAL";
+
+export interface KeywordTargetRecord {
+  id: string;
+  keywordId: string;
+  pageId: string;
+  role: "PRIMARY" | "SECONDARY";
+  page: { id: string; url: string; title: string | null; websiteId: string };
+}
+
+export interface KeywordRecord {
+  id: string;
+  projectId: string;
+  term: string;
+  language: string;
+  country: string;
+  intent: SearchIntentValue;
+  difficulty: number | null;
+  volume: number | null;
+  cpc: number | null;
+  tags: string[];
+  groups: Array<{ group: { id: string; name: string; color: string | null } }>;
+  targets: KeywordTargetRecord[];
+  _count?: { rankings: number };
+}
+
+export interface KeywordGroupRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string | null;
+  color: string | null;
+  parentId: string | null;
+  _count?: { keywords: number };
+  keywords?: Array<{ keyword: { id: string; term: string; intent: SearchIntentValue } }>;
+}
+
+export interface IntentClassification {
+  intent: SearchIntentValue;
+  confidence: number;
+  rationale: string;
+  signals: string[];
+}
+
+export function fetchProjects(): Promise<ProjectRecord[]> {
+  return apiGet<ProjectRecord[]>("/projects");
+}
+
+export function createProject(body: {
+  name: string;
+  description?: string | undefined;
+  type: string;
+}): Promise<ProjectRecord> {
+  return apiPost<ProjectRecord>("/projects", body);
+}
+
+export function removeProject(projectId: string): Promise<void> {
+  return apiDelete<void>(`/projects/${projectId}`);
+}
+
+export function fetchProject(projectId: string): Promise<ProjectRecord> {
+  return apiGet<ProjectRecord>(`/projects/${projectId}`);
+}
+
+export function fetchWebsites(projectId: string): Promise<WebsiteRecord[]> {
+  return apiGet<WebsiteRecord[]>(`/projects/${projectId}/websites`);
+}
+
+export function createWebsite(
+  projectId: string,
+  body: { url: string; name: string; type?: string | undefined },
+): Promise<WebsiteRecord> {
+  return apiPost<WebsiteRecord>(`/projects/${projectId}/websites`, body);
+}
+
+export function fetchProjectPages(projectId: string, limit = 200): Promise<WebsitePageRecord[]> {
+  return apiGet<WebsitePageRecord[]>(`/projects/${projectId}/pages?limit=${limit}`);
+}
+
+export function fetchCrawlTree(websiteId: string): Promise<CrawlTreeResponse> {
+  return apiGet<CrawlTreeResponse>(`/websites/${websiteId}/crawl-tree`);
+}
+
+export function fetchCrawlGraph(
+  websiteId: string,
+  options: { maxDepth?: number | undefined; sessionId?: string | undefined } = {},
+): Promise<CrawlGraphResponse> {
+  const params = new URLSearchParams();
+  if (options.maxDepth !== undefined) params.set("maxDepth", String(options.maxDepth));
+  if (options.sessionId) params.set("sessionId", options.sessionId);
+  const suffix = params.toString() ? `?${params.toString()}` : "";
+  return apiGet<CrawlGraphResponse>(`/websites/${websiteId}/crawl/graph${suffix}`);
+}
+
+export function fetchCrawlSessions(websiteId: string): Promise<CrawlSessionRecord[]> {
+  return apiGet<CrawlSessionRecord[]>(`/websites/${websiteId}/crawl/sessions`);
+}
+
+export function fetchIndexability(websiteId: string): Promise<IndexabilityResponse> {
+  return apiGet<IndexabilityResponse>(`/websites/${websiteId}/indexability`);
+}
+
+export function analyzeIndexability(
+  websiteId: string,
+  body: { crawlSessionId?: string | undefined } = {},
+): Promise<{ issuesCreated: number; summary: IndexabilityResponse["summary"] }> {
+  return apiPost(`/websites/${websiteId}/indexability/analyze`, body);
+}
+
+export function fetchKeywords(
+  projectId: string,
+  filters: { intent?: string | undefined; groupId?: string | undefined; search?: string | undefined } = {},
+): Promise<CursorPage<KeywordRecord>> {
+  const params = new URLSearchParams({ limit: "100" });
+  if (filters.intent) params.set("intent", filters.intent);
+  if (filters.groupId) params.set("groupId", filters.groupId);
+  if (filters.search) params.set("search", filters.search);
+  return apiGet<CursorPage<KeywordRecord>>(`/projects/${projectId}/keywords?${params.toString()}`);
+}
+
+export function createKeyword(
+  projectId: string,
+  body: {
+    term: string;
+    intent?: SearchIntentValue | undefined;
+    language?: string | undefined;
+    country?: string | undefined;
+    volume?: number | undefined;
+    difficulty?: number | undefined;
+    cpc?: number | undefined;
+    tags?: string[] | undefined;
+  },
+): Promise<KeywordRecord> {
+  return apiPost<KeywordRecord>(`/projects/${projectId}/keywords`, body);
+}
+
+export function removeKeyword(keywordId: string): Promise<void> {
+  return apiDelete<void>(`/keywords/${keywordId}`);
+}
+
+export function classifyIntent(projectId: string, term: string): Promise<IntentClassification> {
+  return apiPost<IntentClassification>(`/projects/${projectId}/keywords/classify`, { term });
+}
+
+export function fetchKeywordGroups(projectId: string): Promise<KeywordGroupRecord[]> {
+  return apiGet<KeywordGroupRecord[]>(`/projects/${projectId}/keyword-groups`);
+}
+
+export function createKeywordGroup(
+  projectId: string,
+  body: { name: string; color?: string | undefined; description?: string | undefined },
+): Promise<KeywordGroupRecord> {
+  return apiPost<KeywordGroupRecord>(`/projects/${projectId}/keyword-groups`, body);
+}
+
+export function removeKeywordGroup(groupId: string): Promise<void> {
+  return apiDelete<void>(`/keyword-groups/${groupId}`);
+}
+
+export function addKeywordToGroup(groupId: string, keywordId: string): Promise<unknown> {
+  return apiPost(`/keyword-groups/${groupId}/keywords`, { keywordId });
+}
+
+export function createKeywordTarget(
+  keywordId: string,
+  body: { pageId: string; role: "PRIMARY" | "SECONDARY" },
+): Promise<KeywordTargetRecord> {
+  return apiPost<KeywordTargetRecord>(`/keywords/${keywordId}/targets`, body);
+}
+
+export function removeKeywordTarget(keywordId: string, targetId: string): Promise<void> {
+  return apiDelete<void>(`/keywords/${keywordId}/targets/${targetId}`);
 }

@@ -3,9 +3,9 @@ import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import type { ExecutionContext } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import { signJwt } from "@seo/crypto";
-import { hasAllPermissions, RbacGuard } from "../../src/common/guards/rbac.guard";
-import { JwtAuthGuard } from "../../src/common/guards/jwt-auth.guard";
-import type { AppConfig } from "../../src/config/configuration";
+import { hasAllPermissions, RbacGuard } from "../../src/common/guards/rbac.guard.js";
+import { JwtAuthGuard } from "../../src/common/guards/jwt-auth.guard.js";
+import type { AppConfig } from "../../src/config/configuration.js";
 
 const SECRET = "unit-test-secret-at-least-32-characters-long";
 

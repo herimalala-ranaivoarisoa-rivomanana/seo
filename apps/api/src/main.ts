@@ -4,17 +4,18 @@ import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { config as loadEnvFile } from "dotenv";
-import { join } from "node:path";
-import { AppModule } from "./app.module";
-import { AppLoggerService } from "./common/logger/app-logger.service";
-import { loadConfig } from "./config/configuration";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { AppModule } from "./app.module.js";
+import { AppLoggerService } from "./common/logger/app-logger.service.js";
+import { loadConfig } from "./config/configuration.js";
 
 /**
  * Loads the repo-root `.env` for local development (cwd-independent).
  * Real environment variables (CI/production) always win — dotenv never
  * overrides already-set values, and a missing file is silently ignored.
  */
-loadEnvFile({ path: join(__dirname, "../../../.env"), quiet: true });
+loadEnvFile({ path: join(dirname(fileURLToPath(import.meta.url)), "../../../.env"), quiet: true });
 
 /**
  * API bootstrap: `/api/v1` versioning, CORS for the web app, correlation-id

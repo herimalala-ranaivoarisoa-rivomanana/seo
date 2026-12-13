@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { inviteMemberSchema, paginationSchema, registerSchema } from "../src/index";
+import {
+  bulkKeywordsSchema,
+  classifyKeywordSchema,
+  createKeywordGroupSchema,
+  createKeywordSchema,
+  createKeywordTargetSchema,
+  createProjectSchema,
+  createWebsiteSchema,
+  inviteMemberSchema,
+  paginationSchema,
+  registerSchema,
+} from "../src/index";
 
 describe("registerSchema", () => {
   it("accepts a valid payload and normalizes the email", () => {
@@ -21,6 +32,41 @@ describe("inviteMemberSchema", () => {
   it("only accepts seeded role names", () => {
     expect(inviteMemberSchema.parse({ email: "a@b.co", roleName: "ANALYST" }).roleName).toBe("ANALYST");
     expect(() => inviteMemberSchema.parse({ email: "a@b.co", roleName: "SUPERUSER" })).toThrow();
+  });
+});
+
+describe("Phase 2 schemas", () => {
+  it("createProjectSchema defaults type and rejects empty names", () => {
+    expect(createProjectSchema.parse({ name: "Acme" }).type).toBe("ECOMMERCE");
+    expect(() => createProjectSchema.parse({ name: "  " })).toThrow();
+    expect(() => createProjectSchema.parse({ name: "Acme", type: "BLOG" })).toThrow();
+  });
+
+  it("createWebsiteSchema requires a valid URL", () => {
+    expect(createWebsiteSchema.parse({ url: "https://example.com", name: "Main" }).type).toBe("MAIN");
+    expect(() => createWebsiteSchema.parse({ url: "example.com", name: "Main" })).toThrow();
+  });
+
+  it("createKeywordSchema defaults language/country and leaves intent optional for auto-classification", () => {
+    const parsed = createKeywordSchema.parse({ term: "seo tools" });
+    expect(parsed.language).toBe("en");
+    expect(parsed.country).toBe("US");
+    expect(parsed.intent).toBeUndefined();
+    expect(createKeywordSchema.parse({ term: "seo tools", intent: "COMMERCIAL" }).intent).toBe("COMMERCIAL");
+  });
+
+  it("bulkKeywordsSchema caps at 500 entries", () => {
+    const one = { term: "kw" };
+    expect(bulkKeywordsSchema.safeParse({ keywords: [one] }).success).toBe(true);
+    expect(bulkKeywordsSchema.safeParse({ keywords: Array.from({ length: 501 }, () => one) }).success).toBe(false);
+  });
+
+  it("classifyKeywordSchema and group/target schemas validate shapes", () => {
+    expect(classifyKeywordSchema.parse({ term: "buy shoes" }).term).toBe("buy shoes");
+    expect(createKeywordGroupSchema.parse({ name: "Guides", color: "#2563eb" }).color).toBe("#2563eb");
+    expect(() => createKeywordGroupSchema.parse({ name: "Guides", color: "blue" })).toThrow();
+    expect(createKeywordTargetSchema.parse({ pageId: "p1" }).role).toBe("PRIMARY");
+    expect(() => createKeywordTargetSchema.parse({ pageId: "p1", role: "MAIN" })).toThrow();
   });
 });
 

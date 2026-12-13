@@ -1,7 +1,7 @@
 import { Controller, Get, Inject } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
-import { Public } from "../common/decorators/public.decorator";
-import { PrismaService } from "../prisma/prisma.service";
+import { Public } from "../common/decorators/public.decorator.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 
 export interface HealthStatus {
   status: "ok" | "degraded";

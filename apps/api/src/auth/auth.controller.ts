@@ -1,12 +1,12 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, UnauthorizedException } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { loginSchema, refreshSchema, registerSchema, type LoginInput, type RefreshInput, type RegisterInput } from "@seo/validators";
-import { CurrentUser } from "../common/decorators/current-user.decorator";
-import { Public } from "../common/decorators/public.decorator";
-import { zodPipe } from "../common/pipes/zod-validation.pipe";
-import type { AuthenticatedUser } from "../common/types/authenticated-request";
-import { UsersService } from "../users/users.service";
-import { AuthService } from "./auth.service";
+import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import { Public } from "../common/decorators/public.decorator.js";
+import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
+import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { UsersService } from "../users/users.service.js";
+import { AuthService } from "./auth.service.js";
 
 const credentialsBody = {
   schema: {

@@ -1,8 +1,8 @@
 import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { signJwt, verifyJwt } from "@seo/crypto";
 import { randomUUID } from "node:crypto";
-import { APP_CONFIG, type AppConfig } from "../config/configuration";
-import { PrismaService } from "../prisma/prisma.service";
+import { APP_CONFIG, type AppConfig } from "../config/configuration.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 
 export interface TokenPair {
   accessToken: string;

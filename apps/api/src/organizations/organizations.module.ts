@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
-import { OrganizationsController } from "./organizations.controller";
-import { OrganizationsService } from "./organizations.service";
+import { OrganizationsController } from "./organizations.controller.js";
+import { OrganizationsService } from "./organizations.service.js";
 
 /** Organizations + memberships module (multi-tenancy entry point). */
 @Module({

@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { PrismaService } from "../../prisma/prisma.service";
-import type { OrganizationContextInfo } from "../types/authenticated-request";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import type { OrganizationContextInfo } from "../types/authenticated-request.js";
 
 /**
  * Resolves the target organization for org-scoped routes from the

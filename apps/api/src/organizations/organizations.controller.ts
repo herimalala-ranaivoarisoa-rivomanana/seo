@@ -23,14 +23,14 @@ import {
   type UpdateMemberRoleInput,
   type UpdateOrganizationInput,
 } from "@seo/validators";
-import { CurrentOrganization } from "../common/decorators/current-organization.decorator";
-import { CurrentUser } from "../common/decorators/current-user.decorator";
-import { RequirePermissions } from "../common/decorators/require-permissions.decorator";
-import { OrganizationGuard } from "../common/guards/organization.guard";
-import { RbacGuard } from "../common/guards/rbac.guard";
-import { zodPipe } from "../common/pipes/zod-validation.pipe";
-import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request";
-import { OrganizationsService } from "./organizations.service";
+import { CurrentOrganization } from "../common/decorators/current-organization.decorator.js";
+import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import { RequirePermissions } from "../common/decorators/require-permissions.decorator.js";
+import { OrganizationGuard } from "../common/guards/organization.guard.js";
+import { RbacGuard } from "../common/guards/rbac.guard.js";
+import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
+import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
+import { OrganizationsService } from "./organizations.service.js";
 
 /**
  * Organization endpoints.

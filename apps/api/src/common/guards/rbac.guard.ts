@@ -1,8 +1,8 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { PermissionName } from "@seo/types";
-import { REQUIRE_PERMISSIONS_KEY } from "../decorators/require-permissions.decorator";
-import type { OrganizationContextInfo } from "../types/authenticated-request";
+import { REQUIRE_PERMISSIONS_KEY } from "../decorators/require-permissions.decorator.js";
+import type { OrganizationContextInfo } from "../types/authenticated-request.js";
 
 /**
  * Pure permission check (unit-tested): every required permission must be

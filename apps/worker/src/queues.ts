@@ -1,8 +1,8 @@
 import { Queue, Worker, type Job } from "bullmq";
-import IORedis, { type Redis } from "ioredis";
+import { Redis } from "ioredis";
 import type { Logger } from "pino";
 import { QUEUE_NAMES, type QueueName } from "@seo/types";
-import { parseBaseJob } from "./job";
+import { parseBaseJob } from "./job.js";
 
 /**
  * Creates a fresh Redis connection. BullMQ requires a dedicated connection
@@ -10,7 +10,7 @@ import { parseBaseJob } from "./job";
  * across queues and workers starves job processing.
  */
 export function createRedisConnection(redisUrl: string): Redis {
-  return new IORedis(redisUrl, {
+  return new Redis(redisUrl, {
     maxRetriesPerRequest: null,
     enableReadyCheck: true,
   });

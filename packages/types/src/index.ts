@@ -82,7 +82,7 @@ export interface ApiProblem {
 
 /** Cursor pagination parameters (ADR-008). */
 export interface CursorPagination {
-  cursor?: string;
+  cursor?: string | undefined;
   limit: number;
   direction: "forward" | "backward";
 }

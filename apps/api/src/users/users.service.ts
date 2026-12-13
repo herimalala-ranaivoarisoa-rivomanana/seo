@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { hashPassword } from "@seo/crypto";
 import type { User } from "@prisma/client";
-import { PrismaService } from "../prisma/prisma.service";
+import { PrismaService } from "../prisma/prisma.service.js";
 
 /** User persistence via the base client (User is a global, non-tenant model). */
 @Injectable()

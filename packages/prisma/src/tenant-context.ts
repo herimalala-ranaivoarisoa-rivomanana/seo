@@ -49,6 +49,8 @@ export const TENANT_SCOPED_MODELS = new Set<string>([
   "KeywordGroup",
   "KeywordGroupKeyword",
   "KeywordRanking",
+  "KeywordTarget",
+  "PageLink",
   "Competitor",
   "Backlink",
   "KeywordGap",

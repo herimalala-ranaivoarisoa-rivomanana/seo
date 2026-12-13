@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Optional, PipeTransform } from "@nestjs/common";
-import type { ZodTypeAny, z } from "zod";
+import type { ZodType } from "zod";
 
 /**
  * Zod validation pipe (global registration).
@@ -13,7 +13,7 @@ import type { ZodTypeAny, z } from "zod";
 @Injectable()
 export class ZodValidationPipe implements PipeTransform {
   // `@Optional()` prevents Nest from trying to inject the (runtime-only) schema.
-  constructor(@Optional() private readonly schema?: ZodTypeAny) {}
+  constructor(@Optional() private readonly schema?: ZodType) {}
 
   transform(value: unknown): unknown {
     if (!this.schema) return value;
@@ -29,11 +29,11 @@ export class ZodValidationPipe implements PipeTransform {
         errors,
       });
     }
-    return result.data as z.infer<ZodTypeAny>;
+    return result.data;
   }
 }
 
 /** Convenience factory keeping call sites terse and fully typed. */
-export function zodPipe<T extends ZodTypeAny>(schema: T): ZodValidationPipe {
+export function zodPipe(schema: ZodType): ZodValidationPipe {
   return new ZodValidationPipe(schema);
 }

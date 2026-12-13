@@ -2,10 +2,10 @@ import "reflect-metadata";
 import { ArgumentHost, BadRequestException, ForbiddenException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import { registerSchema } from "@seo/validators";
-import { ZodValidationPipe, zodPipe } from "../../src/common/pipes/zod-validation.pipe";
-import { GlobalExceptionFilter } from "../../src/common/filters/global-exception.filter";
-import { slugify, uniqueSlug } from "../../src/common/utils/slug";
-import { loadConfig } from "../../src/config/configuration";
+import { ZodValidationPipe, zodPipe } from "../../src/common/pipes/zod-validation.pipe.js";
+import { GlobalExceptionFilter } from "../../src/common/filters/global-exception.filter.js";
+import { slugify, uniqueSlug } from "../../src/common/utils/slug.js";
+import { loadConfig } from "../../src/config/configuration.js";
 
 describe("ZodValidationPipe", () => {
   it("transforms valid input through the schema (normalizes email)", () => {

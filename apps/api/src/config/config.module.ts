@@ -1,5 +1,5 @@
 import { Global, Module } from "@nestjs/common";
-import { APP_CONFIG, loadConfig } from "./configuration";
+import { APP_CONFIG, loadConfig } from "./configuration.js";
 
 /**
  * Global configuration module: exposes the parsed `AppConfig` under the

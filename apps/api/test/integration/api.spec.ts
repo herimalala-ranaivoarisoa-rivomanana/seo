@@ -37,7 +37,7 @@ describeDb("API integration (auth, RBAC, tenant isolation)", () => {
 
   beforeAll(async () => {
     const [{ AppModule }, prismaPkg] = await Promise.all([
-      import("../../src/app.module"),
+      import("../../src/app.module.js"),
       import("@seo/prisma"),
     ]);
     // Idempotent RBAC reference data (roles/permissions) for guard checks.

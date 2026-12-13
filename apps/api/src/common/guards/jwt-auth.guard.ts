@@ -1,9 +1,9 @@
 import { CanActivate, ExecutionContext, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { verifyJwt } from "@seo/crypto";
-import { APP_CONFIG, type AppConfig } from "../../config/configuration";
-import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
-import type { AuthenticatedUser } from "../types/authenticated-request";
+import { APP_CONFIG, type AppConfig } from "../../config/configuration.js";
+import { IS_PUBLIC_KEY } from "../decorators/public.decorator.js";
+import type { AuthenticatedUser } from "../types/authenticated-request.js";
 
 /**
  * Global authentication guard: verifies the Bearer access token (HS256 via

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
+import Link from "next/link";
 import { OrganizationSwitcher } from "@/components/org-switcher";
+import { QueryProvider } from "@/components/query-provider";
 import { Button } from "@/components/ui/button";
 import {
   apiPost,
@@ -87,21 +89,31 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="flex flex-wrap items-center gap-3 border-b bg-card px-4 py-3">
-        <span className="text-base font-semibold">SEO Intelligence</span>
-        <OrganizationSwitcher
-          organizations={profile.organizations}
-          value={activeOrganizationId}
-          onChange={handleOrganizationChange}
-        />
-        <span className="ml-auto hidden text-sm text-muted-foreground sm:inline">{profile.email}</span>
-        <Button variant="outline" size="sm" onClick={() => void handleLogout()}>
-          <LogOut className="h-4 w-4" />
-          Log out
-        </Button>
-      </header>
-      <main className="mx-auto w-full max-w-6xl p-4 sm:p-6">{children}</main>
-    </div>
+    <QueryProvider>
+      <div className="min-h-screen">
+        <header className="flex flex-wrap items-center gap-3 border-b bg-card px-4 py-3">
+          <span className="text-base font-semibold">SEO Intelligence</span>
+          <OrganizationSwitcher
+            organizations={profile.organizations}
+            value={activeOrganizationId}
+            onChange={handleOrganizationChange}
+          />
+          <nav className="flex items-center gap-2 text-sm">
+            <Link href="/dashboard" className="rounded-md px-2 py-1 font-medium hover:bg-accent">
+              Dashboard
+            </Link>
+            <Link href="/projects" className="rounded-md px-2 py-1 font-medium hover:bg-accent">
+              Projects
+            </Link>
+          </nav>
+          <span className="ml-auto hidden text-sm text-muted-foreground sm:inline">{profile.email}</span>
+          <Button variant="outline" size="sm" onClick={() => void handleLogout()}>
+            <LogOut className="h-4 w-4" />
+            Log out
+          </Button>
+        </header>
+        <main className="mx-auto w-full max-w-6xl p-4 sm:p-6">{children}</main>
+      </div>
+    </QueryProvider>
   );
 }
