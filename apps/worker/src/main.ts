@@ -1,6 +1,14 @@
+import { config as loadEnvFile } from "dotenv";
+import { join } from "node:path";
 import pino from "pino";
 import { createQueues, createRedisConnection, createWorkers } from "./queues";
 import { startHealthServer } from "./health";
+
+/**
+ * Loads the repo-root `.env` for local development (cwd-independent).
+ * Already-set environment variables always win; a missing file is ignored.
+ */
+loadEnvFile({ path: join(__dirname, "../../../.env"), quiet: true });
 
 /**
  * Worker bootstrap: BullMQ queues/workers each get a dedicated Redis

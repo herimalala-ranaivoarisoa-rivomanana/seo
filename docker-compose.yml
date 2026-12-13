@@ -1,4 +1,6 @@
-# SEO Intelligence Platform — Phase 1 foundations (PostgreSQL, Redis/BullMQ, MinIO).
+# SEO Intelligence Platform — Phase 1 foundations (PostgreSQL 16, Redis/BullMQ, MinIO Chainguard).
+# NOTE: keep postgres on 16-alpine while the pgdata volume was initialized by PG16
+# (PG17 refuses a PG16 data directory: "database files are incompatible").
 # Infra-only:  docker compose up -d postgres redis minio
 # Full stack:  docker compose --profile app up --build -d
 name: seo-intelligence
@@ -24,7 +26,7 @@ services:
       start_period: 10s
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--appendonly", "yes"]
     ports:
       - "6379:6379"
@@ -39,7 +41,8 @@ services:
       start_period: 5s
 
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
+    user: "0:0"
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
@@ -50,24 +53,46 @@ services:
     volumes:
       - miniodata:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      # Chainguard MinIO image has no wget/curl, but ships `mc`: configure an
+      # ephemeral alias and probe S3 readiness directly.
+      test:
+        ["CMD-SHELL", "mc --config-dir /tmp/.mc alias set local http://127.0.0.1:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} >/dev/null 2>&1 && mc --config-dir /tmp/.mc ready local"]
       interval: 5s
       timeout: 5s
       retries: 12
       start_period: 10s
 
   minio-init:
-    image: minio/mc:latest
+    image: cgr.dev/chainguard/minio-client:latest
+    user: "0:0"
     depends_on:
       minio:
         condition: service_healthy
-    entrypoint: >
-      sh -c "mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD};
-      mc mb --ignore-existing local/$${S3_BUCKET:-seo-intelligence}; echo done"
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
-      S3_BUCKET: ${S3_BUCKET:-seo-intelligence}
+    entrypoint:
+      - /usr/bin/mc
+      - --config-dir
+      - /tmp/.mc
+      - alias
+      - set
+      - local
+      - http://minio:9000
+      - ${S3_ACCESS_KEY:-minioadmin}
+      - ${S3_SECRET_KEY:-minioadmin}
+    profiles: ["app"]
+
+  minio-bucket:
+    image: cgr.dev/chainguard/minio-client:latest
+    user: "0:0"
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    entrypoint:
+      - /usr/bin/mc
+      - --config-dir
+      - /tmp/.mc
+      - mb
+      - --ignore-existing
+      - local/${S3_BUCKET:-seo-intelligence}
     profiles: ["app"]
 
   migrate:
@@ -149,7 +174,7 @@ services:
     profiles: ["app"]
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.31-alpine
     ports:
       - "80:80"
       - "443:443"

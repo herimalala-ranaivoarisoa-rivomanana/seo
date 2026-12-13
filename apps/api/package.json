@@ -8,7 +8,7 @@
     "lint": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
     "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
-    "test": "vitest run"
+    "test": "dotenv -e ../../.env -- vitest run"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",
@@ -20,6 +20,7 @@
     "@seo/prisma": "workspace:*",
     "@seo/types": "workspace:*",
     "@seo/validators": "workspace:*",
+    "dotenv": "^16.4.5",
     "pino": "^9.5.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@nestjs/testing": "^10.4.15",
+    "dotenv-cli": "^8.0.0",
     "@types/express": "^4.17.21",
     "@types/node": "^22.7.0",
     "@types/supertest": "^6.0.2",

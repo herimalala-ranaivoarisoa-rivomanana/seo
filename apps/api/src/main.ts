@@ -3,9 +3,18 @@ import { NestFactory } from "@nestjs/core";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
+import { config as loadEnvFile } from "dotenv";
+import { join } from "node:path";
 import { AppModule } from "./app.module";
 import { AppLoggerService } from "./common/logger/app-logger.service";
 import { loadConfig } from "./config/configuration";
+
+/**
+ * Loads the repo-root `.env` for local development (cwd-independent).
+ * Real environment variables (CI/production) always win — dotenv never
+ * overrides already-set values, and a missing file is silently ignored.
+ */
+loadEnvFile({ path: join(__dirname, "../../../.env"), quiet: true });
 
 /**
  * API bootstrap: `/api/v1` versioning, CORS for the web app, correlation-id
