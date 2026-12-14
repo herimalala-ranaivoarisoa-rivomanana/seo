@@ -2,6 +2,7 @@ import { Queue, Worker, type Job } from "bullmq";
 import { Redis } from "ioredis";
 import type { Logger } from "pino";
 import { QUEUE_NAMES, type QueueName } from "@seo/types";
+import { CrawlerService } from "./crawler/crawler.service.js";
 import { parseBaseJob } from "./job.js";
 
 /**
@@ -60,14 +61,29 @@ export function createQueues(makeConnection: RedisConnectionFactory): Record<Que
   return queues;
 }
 
-/** Creates and starts a `Worker` per foundation queue (consumer side), each on its own connection. */
-export function createWorkers(makeConnection: RedisConnectionFactory, logger: Logger): Worker[] {
+/** Creates and starts a `Worker` per queue (consumer side), each on its own connection. */
+export function createWorkers(
+  makeConnection: RedisConnectionFactory,
+  logger: Logger,
+  crawler: CrawlerService = new CrawlerService(logger.child({ queue: "crawl" })),
+): Worker[] {
   const workers: Worker[] = [];
   for (const name of WORKER_QUEUES) {
-    const worker = new Worker(name, (job) => processFoundationJob(job, logger), {
-      connection: makeConnection(),
-      concurrency: name === "crawl" ? 2 : 5,
-    });
+    const worker = new Worker(
+      name,
+      (job) => {
+        // Module 2: the crawl queue runs real BFS crawl sessions; every other
+        // queue (and unknown crawl job names) uses the foundation processor.
+        if (name === "crawl" && job.name === "crawl:session") {
+          return crawler.runSession(job.data);
+        }
+        return processFoundationJob(job, logger);
+      },
+      {
+        connection: makeConnection(),
+        concurrency: name === "crawl" ? 2 : 5,
+      },
+    );
     worker.on("completed", (job) => {
       logger.info({ queue: name, jobId: job?.id }, "job completed");
     });

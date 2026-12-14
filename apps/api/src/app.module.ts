@@ -10,8 +10,11 @@ import { ConfigModule } from "./config/config.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { IndexabilityModule } from "./indexability/indexability.module.js";
 import { KeywordResearchModule } from "./keywords/keyword-research.module.js";
+import { CrawlingModule } from "./crawling/crawling.module.js";
 import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
+import { StructuredDataModule } from "./structured-data/structured-data.module.js";
+import { TechnicalSeoModule } from "./technical-seo/technical-seo.module.js";
 import { ProjectsModule } from "./projects/projects.module.js";
 import { UsersModule } from "./users/users.module.js";
 import { WebsitesModule } from "./websites/websites.module.js";
@@ -36,6 +39,9 @@ import { WebsitesModule } from "./websites/websites.module.js";
     WebsitesModule,
     IndexabilityModule,
     KeywordResearchModule,
+    CrawlingModule,
+    TechnicalSeoModule,
+    StructuredDataModule,
   ],
   providers: [
     AppLoggerService,

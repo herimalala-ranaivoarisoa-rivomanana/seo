@@ -431,3 +431,158 @@ export function createKeywordTarget(
 export function removeKeywordTarget(keywordId: string, targetId: string): Promise<void> {
   return apiDelete<void>(`/keywords/${keywordId}/targets/${targetId}`);
 }
+
+// ============================================================================
+// Phase 3 — Module 2: Crawling, Technical Audit, Structured Data
+// ============================================================================
+
+export interface CwvLabData {
+  lcpMs: number | null;
+  cls: number | null;
+  tbtMs: number | null;
+  performanceScore: number | null;
+}
+
+export interface CwvFieldData {
+  lcpMs: number | null;
+  inpMs: number | null;
+  cls: number | null;
+  overallCategory: string | null;
+}
+
+export interface PerformanceReport {
+  status: "ok" | "degraded" | "unconfigured";
+  message: string;
+  pageUrl: string;
+  strategy: "mobile";
+  checkedAt: string;
+  lab: CwvLabData | null;
+  field: CwvFieldData | null;
+  source: "lab+field" | "lab-only" | "unavailable";
+}
+
+export interface SeoAuditRecord {
+  id: string;
+  score: number;
+  breakdown: {
+    onPage?: { score: number; issues: number };
+    technical?: { score: number; issues: number };
+    performance?: PerformanceReport | null;
+  };
+  issueCounts: Record<string, number>;
+  completedAt: string;
+  crawlSessionId: string;
+}
+
+export interface SeoIssueRecord {
+  id: string;
+  type: string;
+  category: string;
+  severity: string;
+  title: string;
+  description: string;
+  technicalProof: Record<string, unknown>;
+  solution: string;
+  impact: string | null;
+  effort: string | null;
+  status: string;
+  detectedAt: string;
+  resolvedAt: string | null;
+  page: { id: string; url: string; title: string | null; depth?: number } | null;
+  assignee?: { id: string; email: string; name: string | null } | null;
+}
+
+export interface StructuredValidation {
+  type: string | null;
+  source: string;
+  valid: boolean;
+  missingRequired: string[];
+  missingRecommended: string[];
+  contentMismatches: string[];
+  eligibleRichResult: boolean;
+  errors: string[];
+}
+
+export interface StructuredDataResponse {
+  websiteId: string;
+  generatedAt: string;
+  contentCheckAvailable: boolean;
+  summary: {
+    totalSchemas: number;
+    validSchemas: number;
+    invalidSchemas: number;
+    eligibleRichResults: number;
+    pagesWithIssues: number;
+  };
+  pages: Array<{
+    pageId: string;
+    url: string;
+    title: string | null;
+    analyzedAt: string;
+    validations: StructuredValidation[];
+    parseFailures: Array<{ source?: string; error?: string }>;
+  }>;
+}
+
+export function startCrawl(
+  websiteId: string,
+  body: { maxDepth?: number; maxPages?: number; renderJs?: boolean; rateLimitMs?: number; respectRobotsTxt?: boolean } = {},
+): Promise<CrawlSessionRecord> {
+  return apiPost<CrawlSessionRecord>(`/websites/${websiteId}/crawl`, body);
+}
+
+export function pauseCrawl(sessionId: string): Promise<CrawlSessionRecord> {
+  return apiPatch<CrawlSessionRecord>(`/crawl-sessions/${sessionId}/pause`, {});
+}
+
+export function resumeCrawl(sessionId: string): Promise<CrawlSessionRecord> {
+  return apiPatch<CrawlSessionRecord>(`/crawl-sessions/${sessionId}/resume`, {});
+}
+
+export function cancelCrawl(sessionId: string): Promise<CrawlSessionRecord> {
+  return apiPost<CrawlSessionRecord>(`/crawl-sessions/${sessionId}/cancel`, {});
+}
+
+export function runAudit(
+  websiteId: string,
+  body: { crawlSessionId?: string; includePerformance?: boolean } = {},
+): Promise<{ issuesCreated: number; summary: Record<string, number | null> }> {
+  return apiPost(`/websites/${websiteId}/audit/run`, body);
+}
+
+export function fetchLatestAudit(websiteId: string): Promise<SeoAuditRecord | null> {
+  return apiGet<SeoAuditRecord | null>(`/websites/${websiteId}/audit/latest`);
+}
+
+export function fetchPerformance(websiteId: string): Promise<PerformanceReport> {
+  return apiGet<PerformanceReport>(`/websites/${websiteId}/performance`);
+}
+
+export function fetchSeoIssues(
+  websiteId: string,
+  filters: { severity?: string; status?: string } = {},
+): Promise<CursorPage<SeoIssueRecord>> {
+  const params = new URLSearchParams({ limit: "100" });
+  if (filters.severity) params.set("severity", filters.severity);
+  if (filters.status) params.set("status", filters.status);
+  return apiGet<CursorPage<SeoIssueRecord>>(`/websites/${websiteId}/seo-issues?${params.toString()}`);
+}
+
+export function fetchSeoIssue(issueId: string): Promise<SeoIssueRecord> {
+  return apiGet<SeoIssueRecord>(`/seo-issues/${issueId}`);
+}
+
+export function patchSeoIssue(
+  issueId: string,
+  body: { status?: string; assigneeId?: string | null },
+): Promise<SeoIssueRecord> {
+  return apiPatch<SeoIssueRecord>(`/seo-issues/${issueId}`, body);
+}
+
+export function fetchStructuredData(websiteId: string): Promise<StructuredDataResponse> {
+  return apiGet<StructuredDataResponse>(`/websites/${websiteId}/structured-data`);
+}
+
+export function analyzeStructuredData(websiteId: string): Promise<{ analyzedPages: number }> {
+  return apiPost(`/websites/${websiteId}/structured-data/analyze`, {});
+}

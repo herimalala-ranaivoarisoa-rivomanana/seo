@@ -15,6 +15,8 @@ const configSchema = z.object({
   ENCRYPTION_MASTER_KEY: z.string().min(1),
   BACKEND_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
   BACKEND_CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  /** Optional Google PageSpeed Insights API key; absent → CWV reports degrade gracefully (Phase 3). */
+  PAGESPEED_API_KEY: z.string().min(1).optional(),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
@@ -38,6 +40,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ENCRYPTION_MASTER_KEY: env.ENCRYPTION_MASTER_KEY ?? (isProduction ? undefined : DEV_ENCRYPTION_KEY),
     BACKEND_PORT: env.BACKEND_PORT ?? "4000",
     BACKEND_CORS_ORIGIN: env.BACKEND_CORS_ORIGIN ?? "http://localhost:3000",
+    ...(env.PAGESPEED_API_KEY ? { PAGESPEED_API_KEY: env.PAGESPEED_API_KEY } : {}),
   });
 }
 

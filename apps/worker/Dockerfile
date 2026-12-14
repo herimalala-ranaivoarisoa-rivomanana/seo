@@ -9,6 +9,9 @@ RUN pnpm install --no-frozen-lockfile \
 FROM node:22-alpine AS runner
 WORKDIR /repo
 ENV NODE_ENV=production
-RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+# Chromium for optional Playwright JavaScript rendering (playwright-core, system browser).
+RUN apk add --no-cache chromium
+ENV CHROMIUM_PATH=/usr/bin/chromium-browser
+RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
 COPY --from=build /repo ./
 CMD ["node", "apps/worker/dist/main.js"]

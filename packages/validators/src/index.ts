@@ -192,3 +192,43 @@ export const createKeywordTargetSchema = z.object({
   role: keywordTargetRoleSchema.default("PRIMARY"),
 });
 export type CreateKeywordTargetInput = z.infer<typeof createKeywordTargetSchema>;
+
+// ============================================================================
+// Phase 3 — Module 2: Crawling, Technical Audit, Structured Data
+// ============================================================================
+
+export const startCrawlSchema = z
+  .object({
+    maxDepth: z.number().int().min(0).max(10).optional(),
+    maxPages: z.number().int().min(1).max(10_000).optional(),
+    renderJs: z.boolean().optional(),
+    rateLimitMs: z.number().int().min(0).max(10_000).optional(),
+    respectRobotsTxt: z.boolean().optional(),
+  })
+  .strict();
+export type StartCrawlInput = z.infer<typeof startCrawlSchema>;
+
+export const runAuditSchema = z
+  .object({
+    crawlSessionId: z.string().min(1).optional(),
+    includePerformance: z.boolean().optional(),
+  })
+  .strict();
+export type RunAuditInput = z.infer<typeof runAuditSchema>;
+
+export const seoIssueStatusSchema = z.enum(["OPEN", "IN_PROGRESS", "FIXED", "IGNORED", "FALSE_POSITIVE"]);
+
+export const updateSeoIssueSchema = z
+  .object({
+    status: seoIssueStatusSchema.optional(),
+    assigneeId: z.string().min(1).optional().nullable(),
+  })
+  .strict();
+export type UpdateSeoIssueInput = z.infer<typeof updateSeoIssueSchema>;
+
+export const analyzeStructuredDataSchema = z
+  .object({
+    crawlSessionId: z.string().min(1).optional(),
+  })
+  .strict();
+export type AnalyzeStructuredDataInput = z.infer<typeof analyzeStructuredDataSchema>;

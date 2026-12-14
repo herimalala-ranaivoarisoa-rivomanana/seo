@@ -151,12 +151,18 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ projec
                   <td className="px-4 py-2">{website._count?.pages ?? 0}</td>
                   <td className="px-4 py-2">{website.lastCrawledAt ? new Date(website.lastCrawledAt).toLocaleString() : "Never"}</td>
                   <td className="px-4 py-2">
-                    <div className="flex justify-end gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
                       <Link href={`/projects/${projectId}/websites/${website.id}/crawl`}>
                         <Button variant="outline" size="sm">Crawl Visualizer</Button>
                       </Link>
                       <Link href={`/projects/${projectId}/websites/${website.id}/indexability`}>
                         <Button variant="outline" size="sm">Indexability</Button>
+                      </Link>
+                      <Link href={`/projects/${projectId}/websites/${website.id}/technical`}>
+                        <Button variant="outline" size="sm">Technical SEO</Button>
+                      </Link>
+                      <Link href={`/projects/${projectId}/websites/${website.id}/structured-data`}>
+                        <Button variant="outline" size="sm">Structured Data</Button>
                       </Link>
                     </div>
                   </td>
