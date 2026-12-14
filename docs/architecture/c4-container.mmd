@@ -1,58 +1,39 @@
 C4Container
-title Container Diagram — SEO Intelligence Platform
+title Container Diagram — SEO Intelligence Platform (post Phase 3)
 
-Container_Boundary(frontend_b, "Frontend (Next.js App Router)") {
-    Container(web_app, "Web App", "Next.js 14+, React 18, TypeScript", "Server Components, Client Components, TanStack Query, Tailwind, shadcn/ui")
-    Container(api_client, "API Client", "TypeScript, Zod", "Generated from OpenAPI, typed hooks")
-    Container(auth_client, "Auth Client", "NextAuth.js v5", "Session management, RBAC UI")
+Container_Boundary(frontend_b, "Frontend — apps/web (Next.js 16.5 App Router)") {
+    Container(web_app, "Web App", "Next.js 16.5, React 19.3, TypeScript 7", "TanStack Query, Tailwind, shadcn/ui base, Recharts")
+    Container(api_client, "API Client", "TypeScript, Zod 4", "Typed fetch helpers in lib/api.ts")
 }
 
-Container_Boundary(backend_b, "Backend (NestJS)") {
-    Container(api_gateway, "API Gateway", "NestJS, Fastify", "REST /api/v1, Swagger, Global Guards, Exception Filter, Rate Limiting")
-    Container(auth_module, "Auth Module", "NestJS, Passport, JWT", "JWT Access/Refresh, OAuth Providers, RBAC Guards")
-    Container(tenant_module, "Multi-Tenancy", "Prisma Client Extension", "OrganizationId injection, Row-Level Isolation")
-    Container(projects_module, "Projects & Crawl", "NestJS, Prisma", "Project/Website CRUD, Crawl Session Management")
-    Container(seo_module, "SEO & Content", "NestJS, Prisma", "Keywords, Competitors, Backlinks, Content Analysis")
-    Container(analytics_module, "Analytics & GEO", "NestJS, Prisma", "GSC/GA4 Sync, Anomaly Detection, Reports")
-    Container(ai_module, "AI & Automation", "NestJS, Prisma", "Agent Registry, MCP Server, Workflow Engine, HITL")
-    Container(billing_module, "Billing & Quotas", "NestJS, Prisma", "Plans, Usage Tracking, Quota Enforcement")
+Container_Boundary(backend_b, "Backend — apps/api (NestJS 12 ESM)") {
+    Container(api_gateway, "API Gateway", "NestJS 12, Express 5, Swagger", "REST /api/v1, Global Guards, RFC7807 Filter, Pino")
+    Container(auth_module, "Auth + Users + Organizations", "NestJS, JWT rotation", "Register/login/refresh, RBAC memberships")
+    Container(tenant_module, "Multi-Tenancy", "Prisma $extends (5.22.0)", "OrganizationId injection, soft-delete rewrite, audit")
+    Container(projects_module, "Projects & Websites", "NestJS, Prisma", "CRUD, discovered pages, crawl tree")
+    Container(seo_fundamentals, "SEO Fundamentals", "NestJS, Prisma", "Crawl visualizer reads, Indexability Analyzer, Keyword Research")
+    Container(crawling_module, "Crawling Orchestration", "NestJS, BullMQ producer", "Start/pause/resume/cancel sessions")
+    Container(technical_seo, "Technical SEO + Structured Data", "NestJS, PageSpeed API", "Audit engine + CWV (lab vs field), Schema.org validation")
 }
 
-Container_Boundary(workers_b, "Async Workers (BullMQ)") {
-    Container(crawler_worker, "Crawler Worker", "TypeScript, Playwright, Cheerio", "Respects robots.txt, SSRF Protection, JS Rendering Option")
-    Container(audit_worker, "Audit Worker", "TypeScript, Lighthouse CI", "Technical SEO Rules, Schema.org Parsing, CWV")
-    Container(sync_worker, "Data Sync Worker", "TypeScript", "GSC Incremental, GA4, Shopify, WP")
-    Container(agent_worker, "AI Agent Worker", "TypeScript, LLM Abstraction", "7 Specialized Agents, Prompt Injection Protection")
-    Container(workflow_worker, "Workflow Engine", "TypeScript, BullMQ", "DAG Execution, HITL Gates, Rollback Support")
+Container_Boundary(workers_b, "Worker — apps/worker (single BullMQ application)") {
+    Container(worker, "Worker", "TypeScript 7 ESM, BullMQ 6, Cheerio", "crawl:session BFS crawler (SSRF, robots.txt, sitemaps, Playwright) implemented; audit/sync/agent/workflow/report/ai-visibility foundation processors")
+    Container(health_server, "Worker Health", "node:http :4100", "GET /health with Redis ping")
 }
 
-ContainerDb(postgres, "PostgreSQL", "PostgreSQL 16+, Prisma ORM", "Multi-tenant Schema, Indexes, Migrations")
-ContainerDb(redis, "Redis", "Redis 7+", "BullMQ Queues, Cache, Rate Limiting, Sessions")
-ContainerDb(minio, "MinIO/S3", "MinIO (S3 API)", "Crawl Snapshots, Reports (PDF/CSV/XLSX), Exports")
+ContainerDb(postgres, "PostgreSQL", "PostgreSQL 16-alpine, Prisma 5.22.0", "Multi-tenant schema, migrations, seed")
+ContainerDb(redis, "Redis", "Redis 8-alpine", "BullMQ 6 queues, cache, sessions")
+ContainerDb(minio, "MinIO (Chainguard)", "S3-compatible", "Reports target (snapshot upload planned)")
 
 Rel(web_app, api_gateway, "HTTPS/REST", "API Calls")
-Rel(web_app, auth_client, "HTTPS", "Auth Flow")
 Rel(api_gateway, postgres, "Prisma", "Read/Write")
-Rel(api_gateway, redis, "Redis Client", "Cache, Rate Limit, Sessions")
-Rel(api_gateway, minio, "S3 SDK", "Presigned URLs, File Uploads")
+Rel(api_gateway, redis, "BullMQ producer", "Enqueue crawl:session")
+Rel(api_gateway, minio, "S3 SDK", "Presigned URLs (planned)")
+Rel(api_gateway, psi, "HTTPS", "PageSpeed Insights (degraded without key)")
 Rel(auth_module, postgres, "Prisma", "Users, Sessions, Roles")
 Rel(tenant_module, postgres, "PrismaExtension", "OrganizationId Enforcement")
-Rel(crawler_worker, redis, "BullMQ", "Job Queue: crawl:page, crawl:session")
-Rel(crawler_worker, postgres, "Prisma", "WebsitePage, CrawlResult, SeoIssue")
-Rel(crawler_worker, minio, "S3 SDK", "HTML Snapshots, Screenshots")
-Rel(audit_worker, redis, "BullMQ", "Job Queue: audit:run, audit:page")
-Rel(audit_worker, postgres, "Prisma", "SeoAudit, SeoIssue, StructuredDataAnalysis")
-Rel(audit_worker, psi, "HTTPS", "Core Web Vitals")
-Rel(sync_worker, redis, "BullMQ", "Job Queue: sync:gsc, sync:ga4, sync:shopify, sync:wp")
-Rel(sync_worker, postgres, "Prisma", "SearchPerformance, SearchQuery, Backlink")
-Rel(sync_worker, gsc, "HTTPS/OAuth", "Search Console API")
-Rel(sync_worker, ga4, "HTTPS/OAuth", "Analytics Data API")
-Rel(sync_worker, shopify, "HTTPS/OAuth", "Admin API")
-Rel(sync_worker, wp, "HTTPS/REST", "WP REST API")
-Rel(agent_worker, redis, "BullMQ", "Job Queue: agent:execute")
-Rel(agent_worker, postgres, "Prisma", "AgentExecution, Recommendation")
-Rel(agent_worker, llm, "HTTPS", "LLM Provider API (OpenRouter/Claude/OpenAI)")
-Rel(workflow_worker, redis, "BullMQ", "Job Queue: workflow:execute")
-Rel(workflow_worker, postgres, "Prisma", "WorkflowExecution, RecommendationAction")
-Rel(workflow_worker, shopify, "HTTPS/OAuth", "Controlled Mutations (Post-Approval)")
-Rel(workflow_worker, wp, "HTTPS/REST", "Controlled Mutations (Post-Approval)")
+Rel(worker, redis, "BullMQ consumer", "Queues: crawl (real), others foundation")
+Rel(worker, postgres, "Prisma (tenant-scoped)", "WebsitePage, CrawlResult, PageLink, StructuredDataAnalysis")
+Rel(worker, psi, "HTTPS", "Not used by crawler (API-side CWV)")
+Rel(worker, llm, "HTTPS", "Planned agent processor (Phase 7)")
+Rel(worker, gsc, "HTTPS/OAuth", "Planned sync processor (Phase 5)")

@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — SEO Intelligence Platform (SaaS Multi-Tenant)
 
-**Phase 0 — Analysis & Architecture** | Status: **Validated** (2026-12-11) | Source spec: `SPEC.md`
+**Phase 3 — Technical SEO & Crawler** | Status: **Implemented & Validated** | Source spec: `SPEC.md` | Last synced after Phase 3 (commit `6d7c51b`) + stack upgrade (commit `b0c6e8d`)
 
 > **Canonical companion files** (same content, single source of truth — do not duplicate edits here):
 >
@@ -12,6 +12,17 @@
 > | C4 — Component (Mermaid) | [`docs/architecture/c4-component.mmd`](docs/architecture/c4-component.mmd) |
 > | C4 — Deployment (Mermaid) | [`docs/architecture/c4-deployment.mmd`](docs/architecture/c4-deployment.mmd) |
 > | ADR-001 … ADR-009 | [`docs/adr/`](docs/adr/) |
+
+---
+
+## Changelog / Implementation Progress
+
+| Phase | Scope | Status | Key artifacts |
+|---|---|---|---|
+| **Phase 0** — Analysis & Architecture | Global architecture, C4 diagrams, complete Prisma catalogue, API contracts, monorepo blueprint, ADR-001…009 | **Validated** (2026-12-11, commit `5f9c5ad`) | This file; `docs/architecture/*.mmd`; `docs/adr/`; `packages/prisma/prisma/schema.prisma` |
+| **Phase 1** — Project Foundations | Turborepo + pnpm monorepo, Docker Compose infra (PostgreSQL, Redis/BullMQ, MinIO) with healthchecks, Prisma initial migration + `$extends` tenant/soft-delete extension + RBAC seed, NestJS API (`/api/v1`, Swagger, auth, organizations, RBAC guards), BullMQ worker foundation, Next.js login/register + organization switcher, CI + tests | **Implemented & Validated** (commits `49773c9`, `0edd1a1`) | `docker-compose.yml`; `apps/api`, `apps/web`, `apps/worker`; `packages/prisma` (migration `20261211184409_init`); `.github/workflows/ci.yml` |
+| **Phase 2** — Module 1: SEO Fundamentals | Projects/Websites CRUD, Crawl Visualizer read APIs, Indexability Analyzer, Keyword Research Manager (intent classification, groups, page targets); frontend project/website views, visualizer, indexability inspector, keyword manager. **Stack upgrade included**: Next.js 16.5, React 19.3, NestJS 12 ESM, TypeScript 7 (api: 6.0.3), Zod 4, BullMQ 6, async `params` | **Implemented & Validated** (commit `b0c6e8d`) | `apps/api/src/{projects,websites,crawl,indexability,keywords}`; routes under `/projects/**`; migration `20261213033927_phase2_module1` (`PageLink`, `KeywordTarget`, page indexability fields) |
+| **Phase 3** — Module 2: Technical SEO & Crawler | Async BFS crawler (SSRF protection, robots.txt, sitemaps, optional Playwright rendering, dedupe, rate limiting, pause/resume/cancel via BullMQ + pollable session status), Technical & On-Page Audit Engine (25 rules, scored `SeoAudit`, persisted `SeoIssue` workflow, PageSpeed CWV lab-vs-field with degraded state), Structured Data Analyzer (JSON-LD/Microdata/RDFa, 14 Schema.org types); frontend crawl control panel, technical dashboard (Recharts), issue inspector, structured-data inspector | **Implemented & Validated** (commit `6d7c51b`; 141 tests green) | `apps/worker/src/crawler/*`; `apps/api/src/{crawling,technical-seo,structured-data}`; routes `…/technical`, `…/technical/issues`, `…/structured-data` |
 
 ---
 
@@ -55,32 +66,39 @@
 
 ### 1.3 Technology Stack Summary
 
-| Layer | Technology | Version Constraint |
+| Layer | Technology (pinned as implemented) | Version |
 |-------|------------|-------------------|
-| Frontend | Next.js (App Router), React, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod, Recharts | Next.js 14+ |
-| Backend | NestJS (Fastify), strict TypeScript, Swagger/OpenAPI, RBAC guards, global exception filter, structured logs (Pino) | NestJS 10+ |
-| Database | PostgreSQL + Prisma ORM | PostgreSQL 16+, Prisma 5+ |
-| Queue / Cache | Redis + BullMQ | Redis 7+, BullMQ 5+ |
-| Object Storage | MinIO (S3-compatible) — HTML snapshots, screenshots, generated reports | Latest |
-| Auth | NextAuth.js v5 (frontend) / JWT + refresh rotation + OAuth (backend guards) | Latest |
-| Validation | Zod (shared schemas in `packages/validators`, reused by DTOs and MCP tools) | Zod 3+ |
-| API Docs | OpenAPI 3.1 generated from NestJS ([ADR-008](docs/adr/008-api-versioning-contracts.md)) | 3.1 |
-| Testing | Vitest (unit), Playwright (E2E), integration suites for Prisma/Redis/BullMQ/MCP | Latest |
-| Infra | Turborepo + pnpm workspaces, Docker & Docker Compose (dev/staging) / Kubernetes (prod), Nginx reverse proxy | — |
+| Frontend | Next.js (App Router, async `params`/`searchParams`), React, Tailwind CSS 3.4, shadcn/ui base, TanStack Query, React Hook Form + resolvers, Recharts | Next.js **^16.5.1**, React **^19.3.1** |
+| Backend | NestJS **ESM-only** on Express 5 (platform-express), strict TypeScript, Swagger/OpenAPI, RBAC guards, global exception filter, structured logs (Pino) | `@nestjs/*` **^12.6.3** (`@nestjs/swagger` **^12.1.3**), Express 5.3 |
+| Language | TypeScript | **^7.0.2** everywhere except `apps/api` **^6.0.3** (`@nestjs/swagger@12.1.3` peers `^5.5.0 \|\| ^6.0.0`) |
+| Database | PostgreSQL + Prisma ORM — pinned **5.22.0** for CommonJS interop with the ESM NestJS apps and the validated `$extends` tenant extension | PostgreSQL **16-alpine** (see note), Prisma/@prisma/client **5.22.0** (exact) |
+| Queue / Cache | Redis + BullMQ (single `apps/worker` consuming all queues; crawl processor is fully implemented, others are foundation processors) | Redis **8-alpine**, BullMQ **^6.7.11** (resolved 6.7.14), ioredis ^6.1.1 |
+| Object Storage | MinIO (S3-compatible) — reports/snapshots target (crawl HTML snapshot upload not yet wired) | Chainguard `cgr.dev/chainguard/minio` + `minio-client` |
+| Auth | Custom JWT HS256 via `@seo/crypto` (scrypt passwords, rotating refresh sessions in DB) + RBAC guards; **no NextAuth** | — |
+| Validation | Zod 4 (shared schemas in `packages/validators`, reused by DTOs and MCP tools) | **^4.6.7** |
+| API Docs | OpenAPI 3.1 generated from NestJS, Swagger UI at `/api/docs` ([ADR-008](docs/adr/008-api-versioning-contracts.md)) | 3.1 |
+| Testing | Vitest 2.1.9 unit + integration suites for Prisma/Redis/BullMQ/Nest HTTP (141 tests at Phase 3); Playwright E2E not yet adopted | ^2.1.9 |
+| Infra | Turborepo + pnpm workspaces (package manager **pnpm 12.29.0**), root `docker-compose.yml` + per-app Dockerfiles + Nginx reverse proxy (profile `edge`), Node ≥ 22 | Turborepo ^2.11.14, Nginx 1.31-alpine |
+
+> **PostgreSQL note:** the stack is pinned to `postgres:16-alpine` because the existing `pgdata` volume was initialized by PostgreSQL 16 (a 17.x server refuses a 16 data directory: *database files are incompatible with server*). Moving to 17 requires destroying/recreating the volume (`docker compose down -v`) and re-running migrations + seed.
 
 ### 1.4 Module Map (SPEC.md §5 → codebase)
 
-| SPEC module | Backend module | Worker | Frontend area |
-|---|---|---|---|
-| 1 SEO Fundamentals (UX) | `projects`, `seo` | `worker-crawler`, `worker-audit` | Crawl Visualizer, Indexability Analyzer, Keyword Manager |
-| 2 Technical SEO & Crawler | `crawl`, `seo` | `worker-crawler` (robots.txt, sitemap, SSRF, Playwright), `worker-audit` (rules, Schema.org, CWV) | Technical Audit dashboard, Structured Data |
-| 3 E-commerce & SaaS SEO | `seo`, `integrations` | `worker-sync` (Shopify/WordPress), `worker-audit` | E-commerce, SaaS mapping, Competitors, Backlinks, Content |
-| 4 AEO / GEO / Entity SEO | `analytics`, `seo` | `worker-sync`, `worker-agent` (GEO agent) | AI Visibility, Content (AEO/GEO scores), entities graph |
-| 5 SEO Data Engineering | `analytics`, `integrations` | `worker-sync` (GSC/GA4 incremental), `worker-audit` (reports) | Analytics (GSC, Traffic, Conversions, Reports), anomaly alerts |
-| 6 AI Automation & MCP | `ai` (agents registry, MCP server, workflow engine, LLM abstraction) | `worker-agent` (7 agents), `worker-workflow` (HITL) | AI & Automation (Agents, MCP Tools, Workflows, History) |
-| 7 SaaS Platform | `auth`, `organizations`, `billing` | — (webhooks via API) | Recommendation Center, Integrations, Settings, Billing |
+| SPEC module | Backend module (actual path) | Worker (actual) | Frontend route | Status |
+|---|---|---|---|---|
+| 1 SEO Fundamentals (UX) | `apps/api/src/projects`, `apps/api/src/websites`, `apps/api/src/crawl` (visualizer reads), `apps/api/src/indexability`, `apps/api/src/keywords` | `apps/worker` crawl queue (real BFS crawler since Phase 3) | `/projects`, `/projects/[projectId]`, `…/websites/[websiteId]/crawl`, `…/indexability`, `/projects/[projectId]/keywords` | **Implemented** (Phase 2) |
+| 2 Technical SEO & Crawler | `apps/api/src/crawling` (orchestration), `apps/api/src/technical-seo` (audit rules + CWV), `apps/api/src/structured-data` (Schema.org validator) | `apps/worker/src/crawler/*` — SSRF protection, robots.txt, sitemap parsing, Playwright rendering, HTML/structured-data extraction | `…/websites/[websiteId]/technical` (dashboard + crawl control), `…/technical/issues`, `…/structured-data` | **Implemented** (Phase 3) |
+| 3 E-commerce & SaaS SEO | `seo`, `integrations` (planned; schema/contracts in §3/§4) | `apps/worker` sync queue (foundation processor today) | E-commerce, SaaS mapping, Competitors, Backlinks, Content (planned) | Planned |
+| 4 AEO / GEO / Entity SEO | `analytics`, `seo` (planned) | `apps/worker` agent queue (foundation processor today) | AI Visibility, Content (AEO/GEO scores), entities graph (planned) | Planned |
+| 5 SEO Data Engineering | `analytics`, `integrations` (planned) | `apps/worker` sync queue (GSC/GA4 incremental, planned) | Analytics (GSC, Traffic, Conversions, Reports), anomaly alerts (planned) | Planned |
+| 6 AI Automation & MCP | `ai` (planned; LLM abstraction already in `packages/llm`) | `apps/worker` agent + workflow queues (foundation processors today) | AI & Automation (Agents, MCP Tools, Workflows, History) (planned) | Planned |
+| 7 SaaS Platform | `apps/api/src/auth`, `apps/api/src/users`, `apps/api/src/organizations` (implemented); `billing` planned | — (webhooks via API) | Login/register + org switcher (implemented); Recommendation Center, Integrations, Settings, Billing (planned) | **Partial** (foundations implemented in Phase 1) |
 
-**The 7 specialized agents** (SPEC.md §5 Module 6): Technical SEO, Keyword Research, Content SEO, Competitor Analysis, E-commerce SEO, GEO, SEO Strategy — modelled by `Agent.type` (`AgentType` enum) and executed by `worker-agent`.
+**Implemented backend modules** (`apps/api/src`): `auth`, `users`, `organizations`, `projects`, `websites`, `crawl` (read-back visualizer), `crawling` (session orchestration + BullMQ producer), `indexability`, `keywords`, `technical-seo`, `structured-data`, `health`, plus `common/` (guards, filters, pipes, interceptors, logger), `config/`, `prisma/`.
+
+**Implemented worker** (`apps/worker`, single BullMQ application; ESM): `src/crawler/` (`crawler.service.ts` BFS orchestration, `ssrf-protection.service.ts`, `robots-txt.service.ts`, `sitemap.service.ts`, `fetcher.service.ts`, `playwright.service.ts`, `html-parser.service.ts`) wired into the `crawl` queue in `src/queues.ts`; all other queues (`audit`, `sync`, `agent`, `workflow`, `report`, `ai-visibility`) currently run the validated foundation processor (envelope validation + structured logging) until their phases land.
+
+**The 7 specialized agents** (SPEC.md §5 Module 6, Phase 7): Technical SEO, Keyword Research, Content SEO, Competitor Analysis, E-commerce SEO, GEO, SEO Strategy — modelled by `Agent.type` (`AgentType` enum); execution planned in `apps/worker` agent queue.
 
 ---
 
@@ -100,7 +118,7 @@ Person(developer, "Platform Developer", "Extends platform via MCP tools & workfl
 System_Boundary(b0, "SEO Intelligence Platform") {
     System(frontend, "Web Application", "Next.js + React — Dashboard, Crawl Visualizer, Keyword Manager, AI Agents UI")
     System(backend, "API & Core Services", "NestJS — REST API, Auth, Multi-tenancy, Business Logic")
-    System(workers, "Async Workers", "BullMQ — Crawler, Audit Engine, Data Sync, AI Agents, Workflow Engine")
+    System(workers, "Async Workers", "apps/worker — BullMQ: real BFS crawler (Phase 3); sync/agent/workflow processors planned with foundation handlers today")
 }
 
 System_Ext(gsc, "Google Search Console", "OAuth — Search performance data, sitemaps, indexing")
@@ -129,156 +147,115 @@ Rel(backend, frontend, "HTTPS", "Server Components, API Responses")
 
 ```mermaid
 C4Container
-title Container Diagram — SEO Intelligence Platform
+title Container Diagram — SEO Intelligence Platform (post Phase 3)
 
-Container_Boundary(frontend_b, "Frontend (Next.js App Router)") {
-    Container(web_app, "Web App", "Next.js 14+, React 18, TypeScript", "Server Components, Client Components, TanStack Query, Tailwind, shadcn/ui")
-    Container(api_client, "API Client", "TypeScript, Zod", "Generated from OpenAPI, typed hooks")
-    Container(auth_client, "Auth Client", "NextAuth.js v5", "Session management, RBAC UI")
+Container_Boundary(frontend_b, "Frontend — apps/web (Next.js 16.5 App Router)") {
+    Container(web_app, "Web App", "Next.js 16.5, React 19.3, TypeScript 7", "TanStack Query, Tailwind, shadcn/ui base, Recharts")
+    Container(api_client, "API Client", "TypeScript, Zod 4", "Typed fetch helpers in lib/api.ts")
 }
 
-Container_Boundary(backend_b, "Backend (NestJS)") {
-    Container(api_gateway, "API Gateway", "NestJS, Fastify", "REST /api/v1, Swagger, Global Guards, Exception Filter, Rate Limiting")
-    Container(auth_module, "Auth Module", "NestJS, Passport, JWT", "JWT Access/Refresh, OAuth Providers, RBAC Guards")
-    Container(tenant_module, "Multi-Tenancy", "Prisma Client Extension", "OrganizationId injection, Row-Level Isolation")
-    Container(projects_module, "Projects & Crawl", "NestJS, Prisma", "Project/Website CRUD, Crawl Session Management")
-    Container(seo_module, "SEO & Content", "NestJS, Prisma", "Keywords, Competitors, Backlinks, Content Analysis")
-    Container(analytics_module, "Analytics & GEO", "NestJS, Prisma", "GSC/GA4 Sync, Anomaly Detection, Reports")
-    Container(ai_module, "AI & Automation", "NestJS, Prisma", "Agent Registry, MCP Server, Workflow Engine, HITL")
-    Container(billing_module, "Billing & Quotas", "NestJS, Prisma", "Plans, Usage Tracking, Quota Enforcement")
+Container_Boundary(backend_b, "Backend — apps/api (NestJS 12 ESM)") {
+    Container(api_gateway, "API Gateway", "NestJS 12, Express 5, Swagger", "REST /api/v1, Global Guards, RFC7807 Filter, Pino")
+    Container(auth_module, "Auth + Users + Organizations", "NestJS, JWT rotation", "Register/login/refresh, RBAC memberships")
+    Container(tenant_module, "Multi-Tenancy", "Prisma $extends (5.22.0)", "OrganizationId injection, soft-delete rewrite, audit")
+    Container(projects_module, "Projects & Websites", "NestJS, Prisma", "CRUD, discovered pages, crawl tree")
+    Container(seo_fundamentals, "SEO Fundamentals", "NestJS, Prisma", "Crawl visualizer reads, Indexability Analyzer, Keyword Research")
+    Container(crawling_module, "Crawling Orchestration", "NestJS, BullMQ producer", "Start/pause/resume/cancel sessions")
+    Container(technical_seo, "Technical SEO + Structured Data", "NestJS, PageSpeed API", "Audit engine + CWV (lab vs field), Schema.org validation")
 }
 
-Container_Boundary(workers_b, "Async Workers (BullMQ)") {
-    Container(crawler_worker, "Crawler Worker", "TypeScript, Playwright, Cheerio", "Respects robots.txt, SSRF Protection, JS Rendering Option")
-    Container(audit_worker, "Audit Worker", "TypeScript, Lighthouse CI", "Technical SEO Rules, Schema.org Parsing, CWV")
-    Container(sync_worker, "Data Sync Worker", "TypeScript", "GSC Incremental, GA4, Shopify, WP")
-    Container(agent_worker, "AI Agent Worker", "TypeScript, LLM Abstraction", "7 Specialized Agents, Prompt Injection Protection")
-    Container(workflow_worker, "Workflow Engine", "TypeScript, BullMQ", "DAG Execution, HITL Gates, Rollback Support")
+Container_Boundary(workers_b, "Worker — apps/worker (single BullMQ application)") {
+    Container(worker, "Worker", "TypeScript 7 ESM, BullMQ 6, Cheerio", "crawl:session BFS crawler (SSRF, robots.txt, sitemaps, Playwright) implemented; audit/sync/agent/workflow/report/ai-visibility foundation processors")
+    Container(health_server, "Worker Health", "node:http :4100", "GET /health with Redis ping")
 }
 
-ContainerDb(postgres, "PostgreSQL", "PostgreSQL 16+, Prisma ORM", "Multi-tenant Schema, Indexes, Migrations")
-ContainerDb(redis, "Redis", "Redis 7+", "BullMQ Queues, Cache, Rate Limiting, Sessions")
-ContainerDb(minio, "MinIO/S3", "MinIO (S3 API)", "Crawl Snapshots, Reports (PDF/CSV/XLSX), Exports")
+ContainerDb(postgres, "PostgreSQL", "PostgreSQL 16-alpine, Prisma 5.22.0", "Multi-tenant schema, migrations, seed")
+ContainerDb(redis, "Redis", "Redis 8-alpine", "BullMQ 6 queues, cache, sessions")
+ContainerDb(minio, "MinIO (Chainguard)", "S3-compatible", "Reports target (snapshot upload planned)")
 
 Rel(web_app, api_gateway, "HTTPS/REST", "API Calls")
-Rel(web_app, auth_client, "HTTPS", "Auth Flow")
 Rel(api_gateway, postgres, "Prisma", "Read/Write")
-Rel(api_gateway, redis, "Redis Client", "Cache, Rate Limit, Sessions")
-Rel(api_gateway, minio, "S3 SDK", "Presigned URLs, File Uploads")
+Rel(api_gateway, redis, "BullMQ producer", "Enqueue crawl:session")
+Rel(api_gateway, minio, "S3 SDK", "Presigned URLs (planned)")
+Rel(api_gateway, psi, "HTTPS", "PageSpeed Insights (degraded without key)")
 Rel(auth_module, postgres, "Prisma", "Users, Sessions, Roles")
 Rel(tenant_module, postgres, "PrismaExtension", "OrganizationId Enforcement")
-Rel(crawler_worker, redis, "BullMQ", "Job Queue: crawl:page, crawl:session")
-Rel(crawler_worker, postgres, "Prisma", "WebsitePage, CrawlResult, SeoIssue")
-Rel(crawler_worker, minio, "S3 SDK", "HTML Snapshots, Screenshots")
-Rel(audit_worker, redis, "BullMQ", "Job Queue: audit:run, audit:page")
-Rel(audit_worker, postgres, "Prisma", "SeoAudit, SeoIssue, StructuredDataAnalysis")
-Rel(audit_worker, psi, "HTTPS", "Core Web Vitals")
-Rel(sync_worker, redis, "BullMQ", "Job Queue: sync:gsc, sync:ga4, sync:shopify, sync:wp")
-Rel(sync_worker, postgres, "Prisma", "SearchPerformance, SearchQuery, Backlink")
-Rel(sync_worker, gsc, "HTTPS/OAuth", "Search Console API")
-Rel(sync_worker, ga4, "HTTPS/OAuth", "Analytics Data API")
-Rel(sync_worker, shopify, "HTTPS/OAuth", "Admin API")
-Rel(sync_worker, wp, "HTTPS/REST", "WP REST API")
-Rel(agent_worker, redis, "BullMQ", "Job Queue: agent:execute")
-Rel(agent_worker, postgres, "Prisma", "AgentExecution, Recommendation")
-Rel(agent_worker, llm, "HTTPS", "LLM Provider API (OpenRouter/Claude/OpenAI)")
-Rel(workflow_worker, redis, "BullMQ", "Job Queue: workflow:execute")
-Rel(workflow_worker, postgres, "Prisma", "WorkflowExecution, RecommendationAction")
-Rel(workflow_worker, shopify, "HTTPS/OAuth", "Controlled Mutations (Post-Approval)")
-Rel(workflow_worker, wp, "HTTPS/REST", "Controlled Mutations (Post-Approval)")
+Rel(worker, redis, "BullMQ consumer", "Queues: crawl (real), others foundation")
+Rel(worker, postgres, "Prisma (tenant-scoped)", "WebsitePage, CrawlResult, PageLink, StructuredDataAnalysis")
+Rel(worker, psi, "HTTPS", "Not used by crawler (API-side CWV)")
+Rel(worker, llm, "HTTPS", "Planned agent processor (Phase 7)")
+Rel(worker, gsc, "HTTPS/OAuth", "Planned sync processor (Phase 5)")
 ```
 
 ### 2.3 Component Diagram — Core Modules (Level 3)
 
 ```mermaid
 C4Component
-title Component Diagram — Backend Core Modules
+title Component Diagram — Backend Modules (post Phase 3)
 
-Container_Boundary(backend, "Backend (NestJS)") {
-    Component(projects_ctrl, "ProjectsController", "NestJS Controller", "CRUD Project/Website, Crawl Session Control")
-    Component(projects_svc, "ProjectsService", "NestJS Service", "Business Logic, Validation, Orchestration")
-    Component(crawl_svc, "CrawlService", "NestJS Service", "Session Lifecycle, Queue Enqueue, Progress Tracking")
-    Component(seo_ctrl, "SeoController", "NestJS Controller", "Keywords, Groups, Rankings, Competitors")
-    Component(keyword_svc, "KeywordService", "NestJS Service", "Research, Clustering, Intent Classification")
-    Component(competitor_svc, "CompetitorService", "NestJS Service", "Structure Analysis, Gap Detection")
-    Component(analytics_ctrl, "AnalyticsController", "NestJS Controller", "GSC/GA4 Sync Trigger, Reports, Anomalies")
-    Component(gsc_svc, "GSCSyncService", "NestJS Service", "Incremental Sync, Token Management, Rate Limit")
-    Component(ga4_svc, "GA4SyncService", "NestJS Service", "Property Sync, Conversion Attribution")
-    Component(anomaly_svc, "AnomalyDetectionService", "NestJS Service", "Statistical Rules, Alert Generation")
-    Component(report_svc, "ReportService", "NestJS Service", "PDF/CSV/XLSX Generation, Scheduling")
-    Component(ai_ctrl, "AIController", "NestJS Controller", "Agent Execution, MCP Tools, Workflow Management")
-    Component(agent_registry, "AgentRegistry", "NestJS Service", "7 Agents Registration, Capability Schema")
-    Component(llm_abstraction, "LLMAbstractionLayer", "TypeScript Class", "Provider-Agnostic Interface, Prompt Sanitization")
-    Component(mcp_server, "MCPServer", "NestJS Service", "Tool Definitions (Zod), Execution Sandbox")
-    Component(workflow_engine, "WorkflowEngine", "NestJS Service", "DAG Execution, HITL Gates, State Machine")
-    Component(billing_ctrl, "BillingController", "NestJS Controller", "Plans, Usage, Quotas, Webhooks")
-    Component(quota_svc, "QuotaService", "NestJS Service", "Real-time Enforcement, Overage Handling")
+Container_Boundary(backend, "Backend — apps/api (NestJS 12 modules)") {
+    Component(projects_ctrl, "ProjectsController", "projects/", "CRUD + nested websites + audit summary")
+    Component(websites_ctrl, "WebsitesController", "websites/", "CRUD, discovered pages, crawl tree")
+    Component(crawl_ctrl, "CrawlVisualizerController", "crawl/", "Graph/tree/sessions/results reads")
+    Component(crawling_ctrl, "CrawlingController", "crawling/", "Start/pause/resume/cancel")
+    Component(crawling_svc, "CrawlingService + Queue", "crawling/", "Session lifecycle, BullMQ enqueue")
+    Component(indexability, "IndexabilityController/Service", "indexability/", "Rules engine evaluation + persisted issues")
+    Component(keywords_ctrl, "KeywordResearchController", "keywords/", "Keywords, groups, targets, classify, bulk")
+    Component(classifier, "IntentClassifier", "keywords/intent-classifier.ts", "Pure explainable intent rules")
+    Component(technical_ctrl, "TechnicalSeoController", "technical-seo/", "Audit run/latest/history, issues, performance")
+    Component(audit_engine, "AuditRulesEngine", "technical-seo/audit-rules.ts", "25 pure on-page/technical rules + scoring")
+    Component(pagespeed, "PageSpeedService", "technical-seo/pagespeed.service.ts", "CWV lab (Lighthouse) vs field (CrUX), degraded state")
+    Component(structured_ctrl, "StructuredDataController", "structured-data/", "Schema.org validation endpoints")
+    Component(schema_validator, "SchemaValidator", "structured-data/schema-validator.ts", "14 types: required/recommended/eligible/mismatch")
+    Component(auth_ctrl, "AuthController + TokenService", "auth/", "Register/login/refresh rotation/logout/me")
+    Component(users_svc, "UsersService", "users/", "Profile + memberships")
+    Component(orgs_ctrl, "OrganizationsController", "organizations/", "Orgs, members, roles, permissions, usage")
+    Component(guards, "JwtAuthGuard + OrganizationGuard + RbacGuard", "common/guards/", "Auth, tenant membership, permission checks")
+    Component(prisma_svc, "PrismaService", "prisma/", "Base + tenant clients, withOrganization ALS scope")
 }
 
-Rel(projects_ctrl, projects_svc, "TypeScript", "Dependency Injection")
-Rel(projects_svc, crawl_svc, "TypeScript", "Crawl Orchestration")
-Rel(crawl_svc, redis, "BullMQ", "Enqueue Crawl Jobs")
-Rel(seo_ctrl, keyword_svc, "TypeScript", "DI")
-Rel(seo_ctrl, competitor_svc, "TypeScript", "DI")
-Rel(analytics_ctrl, gsc_svc, "TypeScript", "DI")
-Rel(analytics_ctrl, ga4_svc, "TypeScript", "DI")
-Rel(analytics_ctrl, anomaly_svc, "TypeScript", "DI")
-Rel(analytics_ctrl, report_svc, "TypeScript", "DI")
-Rel(gsc_svc, redis, "BullMQ", "Enqueue Sync Jobs")
-Rel(ga4_svc, redis, "BullMQ", "Enqueue Sync Jobs")
-Rel(ai_ctrl, agent_registry, "TypeScript", "DI")
-Rel(ai_ctrl, llm_abstraction, "TypeScript", "DI")
-Rel(ai_ctrl, mcp_server, "TypeScript", "DI")
-Rel(ai_ctrl, workflow_engine, "TypeScript", "DI")
-Rel(agent_registry, llm_abstraction, "TypeScript", "Agent to LLM")
-Rel(mcp_server, projects_svc, "TypeScript", "Tool: crawl, gsc, keywords")
-Rel(mcp_server, keyword_svc, "TypeScript", "Tool: keyword research")
-Rel(workflow_engine, mcp_server, "TypeScript", "Tool Execution")
-Rel(workflow_engine, agent_registry, "TypeScript", "Agent Steps")
-Rel(billing_ctrl, quota_svc, "TypeScript", "DI")
-Rel(quota_svc, projects_svc, "TypeScript", "Quota Checks")
-Rel(quota_svc, crawl_svc, "TypeScript", "Page Quota")
-Rel(quota_svc, agent_registry, "TypeScript", "AI Query Quota")
+Rel(projects_ctrl, websites_ctrl, "REST nesting", "POST/GET /projects/:id/websites")
+Rel(websites_ctrl, crawl_ctrl, "shared service", "GET /websites/:id/crawl-tree")
+Rel(crawling_ctrl, crawling_svc, "DI", "enqueue crawl:session")
+Rel(crawling_svc, redis, "BullMQ", "Queue crawl")
+Rel(indexability, prisma_svc, "DI", "tenant reads")
+Rel(keywords_ctrl, classifier, "pure fn", "auto-classify on create")
+Rel(technical_ctrl, audit_engine, "pure fn", "evaluateAuditPage")
+Rel(technical_ctrl, pagespeed, "DI", "CWV fetch (degraded w/o key)")
+Rel(structured_ctrl, schema_validator, "pure fn", "validateSchemas")
+Rel(auth_ctrl, users_svc, "DI", "profile")
+Rel(orgs_ctrl, prisma_svc, "DI", "memberships")
+Rel(guards, prisma_svc, "DI", "membership + permissions")
+Rel(projects_ctrl, prisma_svc, "DI", "tenant CRUD")
+Rel(websites_ctrl, prisma_svc, "DI", "tenant CRUD")
 ```
 
 ### 2.4 Deployment Diagram
 
 ```mermaid
 C4Deployment
-title Deployment Diagram — Docker Compose (Dev/Staging) & Kubernetes (Prod)
+title Deployment Diagram — Docker Compose (root docker-compose.yml)
 
 Deployment_Node(docker_host, "Docker Host / Kubernetes Cluster", "Linux") {
-    Container(frontend, "Frontend", "Next.js", "Port 3000")
-    Container(backend, "Backend", "NestJS", "Port 4000")
-    Container(worker_crawl, "Crawler Worker", "Node.js", "Scalable Replicas")
-    Container(worker_audit, "Audit Worker", "Node.js", "Scalable Replicas")
-    Container(worker_sync, "Sync Worker", "Node.js", "Scalable Replicas")
-    Container(worker_agent, "Agent Worker", "Node.js", "Scalable Replicas")
-    Container(worker_workflow, "Workflow Worker", "Node.js", "Scalable Replicas")
-    Container(db, "PostgreSQL", "PostgreSQL 16", "Port 5432, Volume: pgdata")
-    Container(redis, "Redis", "Redis 7", "Port 6379, Volume: redisdata")
-    Container(minio, "MinIO", "MinIO Latest", "Port 9000/9001, Volume: miniodata")
-    Container(nginx, "Nginx", "Nginx Latest", "Port 80/443, Reverse Proxy, SSL Termination")
+    Container(frontend, "Web — apps/web", "Next.js 16.5", "Port 3000")
+    Container(backend, "API — apps/api", "NestJS 12 ESM", "Port 4000")
+    Container(worker, "Worker — apps/worker", "BullMQ 6", "Queues: crawl (real) + foundation processors, health :4100")
+    Container(migrate, "Migrate job", "Prisma 5.22", "profile app: migrate deploy + seed")
+    Container(db, "PostgreSQL", "postgres:16-alpine", "Port 5432, Volume: pgdata")
+    Container(redis, "Redis", "redis:8-alpine", "Port 6379, Volume: redisdata")
+    Container(minio, "MinIO (Chainguard)", "cgr.dev/chainguard/minio", "Ports 9000/9001, Volume: miniodata")
+    Container(nginx, "Nginx", "nginx:1.31-alpine (profile edge)", "Ports 80/443, reverse proxy")
 }
 
 Rel(nginx, frontend, "HTTP", "Static Assets, SSR")
 Rel(nginx, backend, "HTTP", "/api/v1/*")
-Rel(frontend, backend, "HTTP", "Internal API Calls")
+Rel(frontend, backend, "HTTP", "Browser API calls to NEXT_PUBLIC_API_URL")
 Rel(backend, db, "TCP", "Prisma Connection Pool")
-Rel(backend, redis, "TCP", "BullMQ, Cache, Sessions")
-Rel(backend, minio, "HTTP", "S3 SDK")
-Rel(worker_crawl, redis, "TCP", "BullMQ Consumer")
-Rel(worker_crawl, db, "TCP", "Prisma")
-Rel(worker_crawl, minio, "HTTP", "Snapshots")
-Rel(worker_audit, redis, "TCP", "BullMQ Consumer")
-Rel(worker_audit, db, "TCP", "Prisma")
-Rel(worker_audit, minio, "HTTP", "Reports")
-Rel(worker_sync, redis, "TCP", "BullMQ Consumer")
-Rel(worker_sync, db, "TCP", "Prisma")
-Rel(worker_agent, redis, "TCP", "BullMQ Consumer")
-Rel(worker_agent, db, "TCP", "Prisma")
-Rel(worker_workflow, redis, "TCP", "BullMQ Consumer")
-Rel(worker_workflow, db, "TCP", "Prisma")
+Rel(backend, redis, "TCP", "BullMQ producer, cache")
+Rel(worker, redis, "TCP", "BullMQ consumer (dedicated connections)")
+Rel(worker, db, "TCP", "Prisma tenant client")
+Rel(worker, minio, "HTTP", "Snapshot target (planned)")
+Rel(migrate, db, "TCP", "migrate deploy + seed")
 ```
 
 ---
@@ -466,6 +443,49 @@ GET    /api/v1/issues/:id                  # Single issue: description + technic
 PATCH  /api/v1/issues/:id                  # Update status, assignee
 ```
 
+**Implemented Phase 2/3 routes (actual paths):**
+
+```
+# Crawling orchestration (CrawlingModule, Phase 3) + visualizer reads (Phase 2)
+POST   /api/v1/websites/:id/crawl
+PATCH  /api/v1/crawl-sessions/:sessionId/pause
+PATCH  /api/v1/crawl-sessions/:sessionId/resume
+POST   /api/v1/crawl-sessions/:sessionId/cancel
+GET    /api/v1/websites/:id/crawl/graph?maxDepth=&sessionId=
+GET    /api/v1/websites/:id/crawl-tree
+GET    /api/v1/websites/:id/crawl/sessions
+GET    /api/v1/crawl-sessions/:sessionId/results?statusCode=
+GET    /api/v1/crawl-sessions/:sessionId/issues
+
+# Indexability Analyzer (Phase 2)
+GET    /api/v1/websites/:id/indexability?crawlSessionId=
+POST   /api/v1/websites/:id/indexability/analyze
+GET    /api/v1/websites/:id/indexability/issues
+
+# Technical SEO audit + CWV + issue workflow (Phase 3)
+POST   /api/v1/websites/:id/audit/run
+GET    /api/v1/websites/:id/audit/latest
+GET    /api/v1/websites/:id/audits
+GET    /api/v1/websites/:id/performance?url=
+GET    /api/v1/websites/:id/seo-issues?severity=&status=
+GET    /api/v1/seo-issues/:issueId
+PATCH  /api/v1/seo-issues/:issueId
+
+# Structured Data (Phase 3)
+GET    /api/v1/websites/:id/structured-data
+POST   /api/v1/websites/:id/structured-data/analyze
+
+# Keyword Research additions (Phase 2)
+POST   /api/v1/projects/:projectId/keywords/classify
+POST   /api/v1/projects/:projectId/keywords/bulk
+GET    /api/v1/keywords/:id/rankings
+POST   /api/v1/keywords/:id/targets
+GET    /api/v1/keywords/:id/targets
+DELETE /api/v1/keywords/:id/targets/:targetId
+DELETE /api/v1/keyword-groups/:id/keywords/:keywordId
+GET    /api/v1/projects/:projectId/pages
+```
+
 #### Keywords & Content
 
 ```
@@ -580,13 +600,13 @@ GET    /api/v1/billing/quotas                # Quota limits and remaining
 
 | Queue | Jobs | Producer | Consumer | Idempotency / retry |
 |---|---|---|---|---|
-| `crawl` | `crawl:session`, `crawl:page` | Backend `CrawlService` | `worker-crawler` | `jobId = crawlSessionId:url`; exponential backoff, DLQ after N attempts |
-| `audit` | `audit:run`, `audit:page` | Crawler completion / API | `worker-audit` | `jobId = crawlSessionId:pageId:ruleVersion` |
-| `sync` | `sync:gsc`, `sync:ga4`, `sync:shopify`, `sync:wp` | Scheduler / API | `worker-sync` | Incremental cursors stored on `Integration.lastSyncAt`; per-integration lock |
-| `agent` | `agent:execute` | API / workflow engine | `worker-agent` | `jobId = agentExecutionId`; token budget from `Agent.config` |
-| `workflow` | `workflow:execute`, `workflow:resume` | API / approvals | `worker-workflow` | Execution `version` optimistic lock; approval pauses via persisted state |
-| `report` | `report:generate` | API / scheduler | `worker-audit` (reports) or `worker-sync` | `jobId = reportId` |
-| `ai-visibility` | `ai-visibility:check` | API / scheduler | `worker-agent` | `jobId = checkId` |
+| `crawl` | `crawl:session` | `CrawlingModule` (API producer) | `apps/worker` crawler processor (**implemented**) | `jobId = crawl-<sessionId>`; attempts 3, exponential backoff, DLQ; pause/resume/cancel via persisted session status polling |
+| `audit` | `audit:run`, `audit:page` | API on-demand (`TechnicalSeoModule.runAudit`) | `apps/worker` foundation processor (audit executes in API today) | `jobId = crawlSessionId:pageId:ruleVersion` |
+| `sync` | `sync:gsc`, `sync:ga4`, `sync:shopify`, `sync:wp` | Scheduler / API | `apps/worker` foundation processor (planned Phase 5) | Incremental cursors stored on `Integration.lastSyncAt`; per-integration lock |
+| `agent` | `agent:execute` | API / workflow engine | `apps/worker` foundation processor (planned Phase 7) | `jobId = agentExecutionId`; token budget from `Agent.config` |
+| `workflow` | `workflow:execute`, `workflow:resume` | API / approvals | `apps/worker` foundation processor (planned Phase 7) | Execution `version` optimistic lock; approval pauses via persisted state |
+| `report` | `report:generate` | API / scheduler | `apps/worker` foundation processor | `jobId = reportId` |
+| `ai-visibility` | `ai-visibility:check` | API / scheduler | `apps/worker` foundation processor (planned Phase 6) | `jobId = checkId` |
 
 ### 4.4 Webhook Events (outbound & internal signals)
 
@@ -609,329 +629,139 @@ GET    /api/v1/billing/quotas                # Quota limits and remaining
 
 ## 5. MONOREPO STRUCTURE
 
-```
+```text
 seo-intelligence-platform/
+├── docker-compose.yml                  # PostgreSQL 16, Redis 8, MinIO Chainguard (+ profiles app/edge)
+├── package.json                        # pnpm 12.29.0 workspaces, Turbo 2.11
+├── pnpm-workspace.yaml                 # apps/* + packages/*, allowBuilds
+├── pnpm-lock.yaml
+├── turbo.json                          # build/test/typecheck pipelines (test: uncached, concurrency 4)
+├── tsconfig.base.json
+├── .env.example
+├── .gitignore
+├── README.md
+├── ARCHITECTURE.md                     # This file (synced post Phase 3)
+├── SPEC.md                             # Product specification (source)
 ├── .github/
-│   ├── workflows/
-│   │   ├── ci.yml              # Lint, typecheck, test, build
-│   │   ├── cd-staging.yml      # Deploy to staging
-│   │   ├── cd-production.yml   # Deploy to production (manual approval)
-│   │   └── dependency-review.yml
-│   └── dependabot.yml
-├── .vscode/
-│   ├── settings.json
-│   ├── extensions.json
-│   └── launch.json
+│   └── workflows/
+│       └── ci.yml                      # install → prisma generate/migrate → build → seed → test → typecheck
+├── docker/
+│   ├── Dockerfile.migrate              # migrate deploy + seed job
+│   ├── postgres/init.sql               # pgcrypto + citext
+│   ├── redis/redis.conf                # BullMQ-oriented config
+│   └── nginx/
+│       ├── nginx.conf
+│       └── conf.d/default.conf         # edge reverse proxy (profile: edge)
 ├── docs/
-│   ├── adr/                    # Architecture Decision Records
-│   │   ├── 001-monorepo-structure.md
-│   │   ├── 002-multi-tenancy-strategy.md
-│   │   ├── 003-async-processing-bullmq.md
-│   │   ├── 004-llm-abstraction-layer.md
-│   │   ├── 005-human-in-the-loop-workflows.md
-│   │   ├── 006-crawler-ssrf-protection.md
-│   │   ├── 007-prisma-extension-rbac.md
-│   │   ├── 008-api-versioning-contracts.md
-│   │   └── 009-encrypted-api-credentials.md
-│   ├── api/                    # OpenAPI specs (generated)
+│   ├── adr/                            # ADR-001 … ADR-009
+│   ├── api/                            # OpenAPI documents (generated by scripts/generate-types.sh)
 │   └── architecture/
 │       ├── c4-context.mmd
 │       ├── c4-container.mmd
 │       ├── c4-component.mmd
 │       └── c4-deployment.mmd
 ├── packages/
-│   ├── config/                 # Shared configuration (ESLint, Prettier, TypeScript, Tailwind)
-│   │   ├── eslint/
-│   │   ├── prettier/
-│   │   ├── typescript/
-│   │   └── tailwind/
-│   ├── ui/                     # Shared React components (shadcn/ui based)
-│   │   ├── src/
-│   │   │   ├── components/
-│   │   │   ├── hooks/
-│   │   │   ├── lib/
-│   │   │   └── index.ts
-│   │   ├── package.json
-│   │   └── tsconfig.json
-│   ├── types/                  # Shared TypeScript types (generated from Prisma + Zod)
-│   │   ├── src/
-│   │   │   ├── prisma/
-│   │   │   ├── api/
-│   │   │   ├── domain/
-│   │   │   └── index.ts
-│   │   ├── package.json
-│   │   └── tsconfig.json
-│   ├── validators/             # Shared Zod schemas (request/response validation, MCP I/O)
-│   │   ├── src/
-│   │   │   ├── auth/
-│   │   │   ├── projects/
-│   │   │   ├── crawl/
-│   │   │   ├── seo/
-│   │   │   ├── analytics/
-│   │   │   ├── ai/
-│   │   │   └── index.ts
-│   │   ├── package.json
-│   │   └── tsconfig.json
-│   ├── prisma/                 # Prisma schema, migrations, client extension
-│   │   ├── prisma/
-│   │   │   ├── schema.prisma
-│   │   │   └── migrations/
-│   │   ├── src/
-│   │   │   ├── client.ts       # Extended PrismaClient ($extends: tenancy, soft delete)
-│   │   │   ├── extensions/
-│   │   │   │   ├── multi-tenancy.ts
-│   │   │   │   ├── soft-delete.ts
-│   │   │   │   └── audit-log.ts
-│   │   │   └── index.ts
-│   │   ├── package.json
-│   │   └── tsconfig.json
-│   ├── crypto/                 # Encryption utilities (AES-256-GCM for credentials)
-│   │   ├── src/
-│   │   │   ├── encrypt.ts
-│   │   │   ├── decrypt.ts
-│   │   │   └── index.ts
-│   │   ├── package.json
-│   │   └── tsconfig.json
-│   └── llm/                    # LLM Abstraction Layer
-│       ├── src/
-│       │   ├── providers/
-│       │   │   ├── base.ts
-│       │   │   ├── openrouter.ts
-│       │   │   ├── anthropic.ts
-│       │   │   └── openai.ts
-│       │   ├── factory.ts
-│       │   ├── prompt-sanitizer.ts
-│       │   ├── types.ts
-│       │   └── index.ts
-│       ├── package.json
-│       └── tsconfig.json
+│   ├── config/                         # Shared TS bases (typescript/{base,nestjs,nextjs}.json)
+│   ├── types/                          # @seo/types — permissions, roles, queue names, API types
+│   │   └── src/index.ts
+│   ├── validators/                     # @seo/validators — Zod 4 schemas (DTO + MCP)
+│   │   ├── src/index.ts
+│   │   └── test/validators.spec.ts
+│   ├── crypto/                         # @seo/crypto — AES-256-GCM, scrypt passwords, HS256 JWT
+│   │   ├── src/index.ts
+│   │   └── test/crypto.spec.ts
+│   ├── llm/                            # @seo/llm — provider abstraction + prompt sanitizer
+│   │   ├── src/{index,types,factory,prompt-sanitizer}.ts
+│   │   ├── src/providers/{base,openai,anthropic}.ts
+│   │   └── test/llm.spec.ts
+│   ├── ui/                             # @seo/ui — shared React primitives (shadcn-style)
+│   │   └── src/{index.ts,button.tsx}
+│   └── prisma/                         # @seo/prisma — schema, migrations, $extends tenant client, seed
+│       ├── prisma/
+│       │   ├── schema.prisma
+│       │   └── migrations/
+│       │       ├── 20261211184409_init/
+│       │       └── 20261213033927_phase2_module1/
+│       ├── src/{client,tenant-context,index,seed}.ts
+│       └── test/tenant-isolation.spec.ts
 ├── apps/
-│   ├── frontend/               # Next.js 14+ App Router
-│   │   ├── src/
-│   │   │   ├── app/
-│   │   │   │   ├── (auth)/
-│   │   │   │   │   ├── login/
-│   │   │   │   │   ├── register/
-│   │   │   │   │   └── layout.tsx
-│   │   │   │   ├── (dashboard)/
-│   │   │   │   │   ├── layout.tsx
-│   │   │   │   │   ├── dashboard/
-│   │   │   │   │   ├── projects/
-│   │   │   │   │   │   ├── [id]/
-│   │   │   │   │   │   │   ├── overview/
-│   │   │   │   │   │   │   ├── technical-audit/
-│   │   │   │   │   │   │   ├── crawling/
-│   │   │   │   │   │   │   ├── keywords/
-│   │   │   │   │   │   │   ├── competitors/
-│   │   │   │   │   │   │   ├── backlinks/
-│   │   │   │   │   │   │   ├── content/
-│   │   │   │   │   │   │   ├── ecommerce/
-│   │   │   │   │   │   │   ├── saas/
-│   │   │   │   │   │   │   ├── structured-data/
-│   │   │   │   │   │   │   ├── ai-visibility/
-│   │   │   │   │   │   │   └── performance/
-│   │   │   │   │   ├── ai-automation/
-│   │   │   │   │   │   ├── agents/
-│   │   │   │   │   │   ├── mcp-tools/
-│   │   │   │   │   │   ├── workflows/
-│   │   │   │   │   │   └── history/
-│   │   │   │   │   ├── analytics/
-│   │   │   │   │   │   ├── gsc/
-│   │   │   │   │   │   ├── traffic/
-│   │   │   │   │   │   ├── conversions/
-│   │   │   │   │   │   └── reports/
-│   │   │   │   │   ├── recommendations/
-│   │   │   │   │   ├── integrations/
-│   │   │   │   │   └── settings/
-│   │   │   │   ├── api/              # Next.js API routes (webhooks, auth callbacks)
-│   │   │   │   └── layout.tsx
-│   │   │   ├── components/
-│   │   │   │   ├── ui/               # shadcn/ui components
-│   │   │   │   ├── charts/           # Recharts wrappers
-│   │   │   │   ├── forms/            # React Hook Form + Zod
-│   │   │   │   ├── crawl-visualizer/
-│   │   │   │   ├── keyword-manager/
-│   │   │   │   └── recommendation-center/
-│   │   │   ├── lib/
-│   │   │   │   ├── api-client.ts     # Generated from OpenAPI
-│   │   │   │   ├── auth.ts           # NextAuth config
-│   │   │   │   ├── query-client.ts   # TanStack Query setup
-│   │   │   │   └── utils.ts
-│   │   │   ├── hooks/
-│   │   │   ├── providers/
-│   │   │   └── styles/
-│   │   ├── public/
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   ├── next.config.js
-│   │   ├── tailwind.config.ts
-│   │   └── Dockerfile
-│   ├── backend/                # NestJS 10+
-│   │   ├── src/
-│   │   │   ├── main.ts
-│   │   │   ├── app.module.ts
-│   │   │   ├── common/
-│   │   │   │   ├── decorators/
-│   │   │   │   │   ├── current-user.decorator.ts
-│   │   │   │   │   ├── current-org.decorator.ts
-│   │   │   │   │   └── idempotency-key.decorator.ts
-│   │   │   │   ├── guards/
-│   │   │   │   │   ├── jwt-auth.guard.ts
-│   │   │   │   │   ├── rbac.guard.ts
-│   │   │   │   │   ├── organization.guard.ts
-│   │   │   │   │   └── rate-limit.guard.ts
-│   │   │   │   ├── interceptors/
-│   │   │   │   │   ├── transform.interceptor.ts
-│   │   │   │   │   ├── cache.interceptor.ts
-│   │   │   │   │   └── audit-log.interceptor.ts
-│   │   │   │   ├── filters/
-│   │   │   │   │   └── global-exception.filter.ts
-│   │   │   │   ├── pipes/
-│   │   │   │   │   └── zod-validation.pipe.ts
-│   │   │   │   └── middleware/
-│   │   │   │       ├── request-id.middleware.ts
-│   │   │   │       └── organization-context.middleware.ts
-│   │   │   ├── config/
-│   │   │   │   ├── configuration.ts
-│   │   │   │   ├── validation.schema.ts
-│   │   │   │   └── swagger.ts
-│   │   │   ├── modules/
-│   │   │   │   ├── auth/
-│   │   │   │   ├── organizations/
-│   │   │   │   ├── projects/
-│   │   │   │   ├── crawl/
-│   │   │   │   ├── seo/
-│   │   │   │   ├── analytics/
-│   │   │   │   ├── ai/
-│   │   │   │   ├── billing/
-│   │   │   │   └── integrations/
-│   │   │   └── health/
-│   │   ├── test/
-│   │   ├── package.json
-│   │   ├── tsconfig.json
+│   ├── api/                            # @seo/api — NestJS 12 (ESM, Express 5), TypeScript ^6.0.3
+│   │   ├── Dockerfile
 │   │   ├── nest-cli.json
-│   │   └── Dockerfile
-│   ├── worker-crawler/         # Crawler BullMQ Worker
+│   │   ├── vitest.config.ts
 │   │   ├── src/
-│   │   │   ├── main.ts
-│   │   │   ├── processors/
-│   │   │   │   ├── crawl-page.processor.ts
-│   │   │   │   └── crawl-session.processor.ts
-│   │   │   ├── services/
-│   │   │   │   ├── crawler.service.ts
-│   │   │   │   ├── robots-txt.service.ts
-│   │   │   │   ├── sitemap.service.ts
-│   │   │   │   ├── ssrf-protection.service.ts
-│   │   │   │   └── playwright.service.ts
-│   │   │   └── queue/
-│   │   │       └── crawl.queue.ts
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   └── Dockerfile
-│   ├── worker-audit/           # SEO Audit Worker
-│   │   ├── src/
-│   │   │   ├── main.ts
-│   │   │   ├── processors/
-│   │   │   │   ├── audit-page.processor.ts
-│   │   │   │   └── audit-session.processor.ts
-│   │   │   ├── services/
-│   │   │   │   ├── audit-rules/
-│   │   │   │   │   ├── on-page.rules.ts
-│   │   │   │   │   ├── technical.rules.ts
-│   │   │   │   │   ├── performance.rules.ts
-│   │   │   │   │   └── structured-data.rules.ts
-│   │   │   │   ├── schema-org.parser.ts
-│   │   │   │   ├── lighthouse.service.ts
-│   │   │   │   └── pagespeed.service.ts
-│   │   │   └── queue/
-│   │   │       └── audit.queue.ts
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   └── Dockerfile
-│   ├── worker-sync/            # Data Sync Worker (GSC, GA4, Shopify, WP)
-│   │   ├── src/
-│   │   │   ├── main.ts
-│   │   │   ├── processors/
-│   │   │   │   ├── gsc-sync.processor.ts
-│   │   │   │   ├── ga4-sync.processor.ts
-│   │   │   │   ├── shopify-sync.processor.ts
-│   │   │   │   └── wp-sync.processor.ts
-│   │   │   ├── services/
-│   │   │   │   ├── gsc.client.ts
-│   │   │   │   ├── ga4.client.ts
-│   │   │   │   ├── shopify.client.ts
-│   │   │   │   └── wp.client.ts
-│   │   │   └── queue/
-│   │   │       └── sync.queue.ts
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   └── Dockerfile
-│   ├── worker-agent/           # AI Agent Worker
-│   │   ├── src/
-│   │   │   ├── main.ts
-│   │   │   ├── processors/
-│   │   │   │   └── agent-execution.processor.ts
-│   │   │   ├── agents/
-│   │   │   │   ├── technical-seo.agent.ts
-│   │   │   │   ├── keyword-research.agent.ts
-│   │   │   │   ├── content-seo.agent.ts
-│   │   │   │   ├── competitor-analysis.agent.ts
-│   │   │   │   ├── ecommerce-seo.agent.ts
-│   │   │   │   ├── geo.agent.ts
-│   │   │   │   └── seo-strategy.agent.ts
-│   │   │   ├── services/
-│   │   │   │   ├── agent-registry.service.ts
-│   │   │   │   └── prompt-templates/
-│   │   │   └── queue/
-│   │   │       └── agent.queue.ts
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   └── Dockerfile
-│   └── worker-workflow/        # Workflow Engine Worker
+│   │   │   ├── main.ts                 # bootstrap: /api/v1, CORS, correlation-id, Swagger /api/docs
+│   │   │   ├── app.module.ts           # global guards/pipe/filter/interceptor wiring
+│   │   │   ├── auth/                   # register/login/refresh/logout/me + TokenService sessions
+│   │   │   ├── users/                  # profiles + memberships
+│   │   │   ├── organizations/          # orgs, members, roles, permissions, usage
+│   │   │   ├── projects/               # project CRUD + audit summary (+ nested websites)
+│   │   │   ├── websites/               # website CRUD + discovered pages + crawl tree
+│   │   │   ├── crawl/                  # visualizer reads: graph, sessions, results, issues
+│   │   │   ├── crawling/               # orchestration: enqueue + pause/resume/cancel (BullMQ)
+│   │   │   ├── indexability/           # pure rules (indexability.rules.ts) + persisted SeoIssue
+│   │   │   ├── keywords/               # KeywordResearchModule + intent-classifier.ts
+│   │   │   ├── technical-seo/          # audit-rules.ts (25 rules), pagespeed.service.ts (CWV), service/controller
+│   │   │   ├── structured-data/        # schema-validator.ts (14 types) + service/controller
+│   │   │   ├── health/                 # GET /api/v1/health (public)
+│   │   │   ├── config/                 # ConfigModule (global) + env validation
+│   │   │   ├── prisma/                 # PrismaService (base + tenant clients)
+│   │   │   └── common/                 # decorators, filters, guards, interceptors, logger, pipes, types, utils
+│   │   └── test/
+│   │       ├── unit/                   # guards, foundation, intent-classifier, indexability-rules, audit-rules, schema-validator
+│   │       └── integration/            # api.spec.ts (Phase 1), phase2.spec.ts, phase3.spec.ts
+│   ├── web/                            # @seo/web — Next.js 16.5 App Router, React 19.3, Tailwind, Recharts
+│   │   ├── Dockerfile
+│   │   ├── next.config.js              # transpilePackages: @seo/ui, @seo/validators, @seo/types
+│   │   ├── tailwind.config.ts
+│   │   ├── postcss.config.js
+│   │   └── src/
+│   │       ├── app/
+│   │       │   ├── layout.tsx          # root layout (suppressHydrationWarning for extension attrs)
+│   │       │   ├── page.tsx            # → /dashboard
+│   │       │   ├── globals.css         # Tailwind + shadcn/ui design tokens
+│   │       │   ├── (auth)/             # login/, register/
+│   │       │   └── (dashboard)/
+│   │       │       ├── layout.tsx      # auth gate + org switcher + TanStack Query provider + nav
+│   │       │       ├── dashboard/      # tenant usage counters
+│   │       │       └── projects/
+│   │       │           ├── page.tsx    # projects list/create
+│   │       │           └── [projectId]/
+│   │       │               ├── page.tsx
+│   │       │               ├── keywords/               # Keyword Research Manager
+│   │       │               └── websites/[websiteId]/
+│   │       │                   ├── crawl/              # Crawl Visualizer (tree + link graph)
+│   │       │                   ├── indexability/       # Indexability Inspector
+│   │       │                   ├── technical/          # Technical SEO Dashboard (+ crawl control, CWV)
+│   │       │                   │   └── issues/         # SeoIssue inspector + status workflow
+│   │       │                   └── structured-data/    # Structured Data inspector
+│   │       ├── components/
+│   │       │   ├── query-provider.tsx
+│   │   │   ├── org-switcher.tsx
+│   │   │   └── ui/{button,badge,input}.tsx
+│   │       └── lib/{api,utils}.ts      # typed API client (JWT + X-Organization-ID), cn()
+│   └── worker/                         # @seo/worker — BullMQ 6 ESM, single application for all queues
+│       ├── Dockerfile                  # + Chromium for optional Playwright rendering
 │       ├── src/
-│       │   ├── main.ts
-│       │   ├── processors/
-│       │   │   └── workflow-execution.processor.ts
-│       │   ├── services/
-│       │   │   ├── workflow-engine.service.ts
-│       │   │   ├── hitl-gate.service.ts
-│       │   │   ├── rollback.service.ts
-│       │   │   └── mcp-client.service.ts
-│       │   └── queue/
-│       │       └── workflow.queue.ts
-│       ├── package.json
-│       ├── tsconfig.json
-│       └── Dockerfile
-├── docker/
-│   ├── docker-compose.yml          # Full stack (dev)
-│   ├── docker-compose.staging.yml
-│   ├── docker-compose.prod.yml
-│   ├── postgres/
-│   │   └── init.sql                # Extensions, initial roles
-│   ├── redis/
-│   │   └── redis.conf
-│   ├── minio/
-│   │   └── buckets.json
-│   └── nginx/
-│       ├── nginx.conf
-│       └── conf.d/
-├── scripts/
-│   ├── setup.sh                    # First-time setup
-│   ├── db-migrate.sh
-│   ├── db-seed.sh
-│   ├── generate-types.sh           # Prisma + OpenAPI → TypeScript
-│   ├── test-e2e.sh
-│   └── deploy.sh
-├── turbo.json                      # Turborepo config
-├── package.json                    # Root workspace config
-├── pnpm-workspace.yaml             # pnpm workspaces
-├── tsconfig.base.json              # Base TypeScript config
-├── .eslintrc.js
-├── .prettierrc
-├── .env.example
-├── .gitignore
-├── README.md
-└── ARCHITECTURE.md                 # This file
+│       │   ├── main.ts                 # bootstrap, dedicated Redis connections, graceful shutdown
+│       │   ├── queues.ts               # Queue/Worker factories; crawl:session → CrawlerService
+│       │   ├── job.ts                  # base job envelope (organizationId + idempotencyKey)
+│       │   ├── health.ts               # HTTP GET /health (:4100) with Redis ping
+│       │   └── crawler/
+│       │       ├── crawler.service.ts          # BFS orchestration, dedupe, pause/resume/cancel polling
+│       │       ├── ssrf-protection.service.ts  # DNS/IP validation, redirect-hop gating (ADR-006)
+│       │       ├── robots-txt.service.ts       # RFC 9309 parser + allowance rules
+│       │       ├── sitemap.service.ts          # XML sitemap/index discovery
+│       │       ├── fetcher.service.ts          # SSRF-safe fetch (manual redirects, renderer hook)
+│       │       ├── playwright.service.ts       # optional Chromium rendering (playwright-core)
+│       │       └── html-parser.service.ts      # Cheerio meta/links/headings + JSON-LD/Microdata/RDFa
+│       └── test/
+│           ├── worker.spec.ts            # foundation queue + Redis round-trip
+│           ├── crawler.spec.ts           # SSRF/robots/sitemap/parser/fetcher unit tests
+│           └── crawler-integration.spec.ts  # full session vs fake fetcher, real DB persistence
+└── scripts/
+    ├── setup.sh                        # first-time setup (env, infra, migrate, seed)
+    └── generate-types.sh               # prisma generate + fetch OpenAPI from running API
 ```
 
 ---
@@ -968,4 +798,6 @@ Canonical files in [`docs/adr/`](docs/adr/). Summary:
 
 ---
 
-**Next Step**: Phase 0 validated. Proceed to **Phase 1 — Foundations** (monorepo scaffolding, Docker Compose, Next.js, NestJS, Prisma, Redis/BullMQ, Auth, multi-tenancy RBAC, CI/tests) — no application code was generated during Phase 0 beyond the architecture artifacts above.
+**Implementation verification (post Phase 3)**: `pnpm build` 10/10 · `pnpm typecheck` 15/15 · `pnpm test` 15/15 tasks (**141 tests passed**: API 86, worker 24, prisma 5, validators 9, crypto 9, llm 5, types 3) · Prisma migrations applied (`20261211184409_init`, `20261213033927_phase2_module1`) · worker `/health` smoke-tested.
+
+**Next Step**: **Phase 4 — Module 3: E-commerce & SaaS SEO** (Shopify/WordPress sync processors in `apps/worker`, competitor/backlink/content surfaces per §1.4/§4 contracts).

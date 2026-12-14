@@ -7,7 +7,7 @@ Person(developer, "Platform Developer", "Extends platform via MCP tools & workfl
 System_Boundary(b0, "SEO Intelligence Platform") {
     System(frontend, "Web Application", "Next.js + React — Dashboard, Crawl Visualizer, Keyword Manager, AI Agents UI")
     System(backend, "API & Core Services", "NestJS — REST API, Auth, Multi-tenancy, Business Logic")
-    System(workers, "Async Workers", "BullMQ — Crawler, Audit Engine, Data Sync, AI Agents, Workflow Engine")
+    System(workers, "Async Workers", "apps/worker — BullMQ: real BFS crawler (Phase 3); sync/agent/workflow processors planned with foundation handlers today")
 }
 
 System_Ext(gsc, "Google Search Console", "OAuth — Search performance data, sitemaps, indexing")
