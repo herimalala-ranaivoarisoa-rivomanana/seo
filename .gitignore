@@ -8,3 +8,6 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+
+# Generated audit digest (do not commit)
+PROJECT_DIGEST.md
