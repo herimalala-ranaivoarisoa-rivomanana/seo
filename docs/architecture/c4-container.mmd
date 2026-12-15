@@ -18,6 +18,8 @@ Container_Boundary(backend_b, "Backend — apps/api (NestJS 12 ESM)") {
     Container(ecommerce_module, "E-commerce + SaaS Engines", "NestJS, Prisma", "Page classification, tailored audits, product optimizer, intent mapping")
     Container(content_module, "Content + Competitors + Backlinks", "NestJS, Prisma", "Clusters/briefs/calendar, measured compare, backlink import/analytics")
     Container(ai_geo_module, "AEO + AI Visibility + Entities", "NestJS, @seo/ai-search", "Readiness heuristics, grounded GEO checks, entity registry/graph")
+    Container(analytics_module, "Analytics + Anomaly Detection", "NestJS, @seo/google-adapters", "GSC/GA4 read models, period comparison, rolling Z-score alerts + notifications")
+    Container(reports_module, "Reports Engine", "NestJS, pdfkit/exceljs, MinIO S3", "PDF/CSV/XLSX generation, scheduled repeatable jobs, presigned downloads")
 }
 
 Container_Boundary(workers_b, "Worker — apps/worker (single BullMQ application)") {
@@ -43,5 +45,8 @@ Rel(worker, llm, "HTTPS", "Planned agent processor (Phase 7)")
 Rel(worker, gsc, "HTTPS/OAuth", "Planned GSC/GA4 sync processors (Phase 6)")
 Rel(integrations_module, worker, "BullMQ sync queue", "sync:shopify / sync:wordpress jobs")
 Rel(ai_geo_module, worker, "BullMQ ai-visibility queue", "ai-visibility:check jobs (grounded providers only)")
+Rel(analytics_module, worker, "BullMQ sync queue", "sync:gsc / sync:ga4 incremental jobs")
+Rel(reports_module, minio, "S3 PutObject + presigned GET", "report files in MinIO")
+Rel(reports_module, analytics_module, "DI (read models)", "report data aggregation")
 Rel(integrations_module, shopify, "HTTPS + encrypted token", "Catalog import + approved metadata writes only")
 Rel(integrations_module, wp, "HTTPS REST + App Password", "Catalog import + approved metadata writes only")

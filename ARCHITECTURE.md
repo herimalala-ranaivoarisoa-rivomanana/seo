@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — SEO Intelligence Platform (SaaS Multi-Tenant)
 
-**Phase 5 — AEO, GEO & Entity SEO** | Status: **Implemented & Validated** | Source spec: `SPEC.md` | Last synced after Phase 5 (commits `6e9b255` Phase 4, `6d7c51b` Phase 3, `b0c6e8d` Phase 2 + stack upgrade)
+**Phase 6 — SEO Data Engineering** | Status: **Implemented & Validated** | Source spec: `SPEC.md` | Last synced after Phase 6 (commits `65254eb` Phase 5, `6e9b255` Phase 4, `6d7c51b` Phase 3, `b0c6e8d` Phase 2 + stack upgrade)
 
 > **Canonical companion files** (same content, single source of truth — do not duplicate edits here):
 >
@@ -24,6 +24,7 @@
 | **Phase 2** — Module 1: SEO Fundamentals | Projects/Websites CRUD, Crawl Visualizer read APIs, Indexability Analyzer, Keyword Research Manager (intent classification, groups, page targets); frontend project/website views, visualizer, indexability inspector, keyword manager. **Stack upgrade included**: Next.js 16.5, React 19.3, NestJS 12 ESM, TypeScript 7 (api: 6.0.3), Zod 4, BullMQ 6, async `params` | **Implemented & Validated** (commit `b0c6e8d`) | `apps/api/src/{projects,websites,crawl,indexability,keywords}`; routes under `/projects/**`; migration `20261213033927_phase2_module1` (`PageLink`, `KeywordTarget`, page indexability fields) |
 | **Phase 3** — Module 2: Technical SEO & Crawler | Async BFS crawler (SSRF protection, robots.txt, sitemaps, optional Playwright rendering, dedupe, rate limiting, pause/resume/cancel via BullMQ + pollable session status), Technical & On-Page Audit Engine (25 rules, scored `SeoAudit`, persisted `SeoIssue` workflow, PageSpeed CWV lab-vs-field with degraded state), Structured Data Analyzer (JSON-LD/Microdata/RDFa, 14 Schema.org types); frontend crawl control panel, technical dashboard (Recharts), issue inspector, structured-data inspector | **Implemented & Validated** (commit `6d7c51b`; 141 tests green) | `apps/worker/src/crawler/*`; `apps/api/src/{crawling,technical-seo,structured-data}`; routes `…/technical`, `…/technical/issues`, `…/structured-data` |
 | **Phase 5** — Module 4: AEO, GEO & Entity SEO | AEO readiness analyzer (Q&A/definitions/lists/tables/citations/intent coverage heuristics, explicitly framed as internal readiness scores); multi-provider AI search (`@seo/ai-search`: Perplexity, Gemini, OpenRouter `:online`, ChatGPT Search) with AES-256-GCM credentials, monitored prompt sets, BullMQ visibility checks, mention/citation extraction and daily trend aggregates — explicit demo state when unconfigured; Entity Registry + extraction from structured data, knowledge graph, consistency alerts, sameAs/Wikidata identifiers | **Implemented & Validated** (191 tests green) | `packages/ai-search`; `apps/api/src/{aeo,ai-search,entities}`; `apps/worker/src/ai-visibility`; routes `/ai-visibility`, `…/aeo`, `/entities`; migrations `20261215074532_phase5_aeo_geo_entity`, `20261215074802_phase5_openrouter_engine` |
+| **Phase 6** — Module 5: SEO Data Engineering | GSC + GA4 OAuth integrations (encrypted credentials, token refresh, health-verified connect, explicit unconfigured states), incremental BullMQ syncs with idempotent upserts and quota handling into `Search*`/`Ga4*` tables; Analytics read models (series, queries/pages, period comparison with winning/losing/emerging/striking-distance/cannibalization, GA4 organic overview); explainable rolling-baseline anomaly detection (Z-score/% thresholds → `SeoIssue` + `Notification`); multi-format reporting (PDF/CSV/XLSX to MinIO, presigned downloads, BullMQ-repeatable schedules); project-type harmonization (`LOCAL` LocalBusiness prioritization in technical audit) | **Implemented & Validated** (223 tests green) | `packages/google-adapters`; `apps/api/src/analytics`, `apps/api/src/reports`; `apps/worker/src/sync/google-sync.service.ts`; routes `…/analytics`, `/projects/[id]/reports`; migrations `20261215100814_phase6_data_engineering` |
 | **Phase 4** — Module 3: E-commerce & SaaS SEO | Page-type classification + tailored e-commerce audits, Product SEO optimizer; Shopify (OAuth/token) + WordPress (Application Password) adapters with AES-256-GCM credentials, worker sync import, human-approved metadata changes (before/after snapshots); SaaS intent-to-conversion mapping + cannibalization/gap detection; Content Strategy (clusters, topic authority, briefs, editorial calendar, link suggestions), Competitor Analysis (measured crawls + positioning gaps), Backlinks (import/overview/lost detection); `@seo/cms-adapters` package | **Implemented & Validated** (173 tests green) | `packages/cms-adapters`; `apps/api/src/{integrations,ecommerce,saas,content,competitors,backlinks}`; `apps/worker/src/sync`; routes `…/ecommerce`, `…/saas`, `/projects/[id]/content`, `/competitors`, `/backlinks`, `/integrations`; migration `20261214224801_phase4_module3` |
 
 ---
@@ -71,7 +72,7 @@
 | Layer | Technology (pinned as implemented) | Version |
 |-------|------------|-------------------|
 | Frontend | Next.js (App Router, async `params`/`searchParams`), React, Tailwind CSS 3.4, shadcn/ui base, TanStack Query, React Hook Form + resolvers, Recharts | Next.js **^16.5.1**, React **^19.3.1** |
-| Backend | NestJS **ESM-only** on Express 5 (platform-express), strict TypeScript, Swagger/OpenAPI, RBAC guards, global exception filter, structured logs (Pino); CMS adapters extracted to `@seo/cms-adapters` (Shopify/WordPress, mockable fetch); AI search adapters in `@seo/ai-search` (Perplexity/Gemini/OpenRouter/ChatGPT Search, web-grounded only) | `@nestjs/*` **^12.6.3** (`@nestjs/swagger` **^12.1.3**), Express 5.3 |
+| Backend | NestJS **ESM-only** on Express 5 (platform-express), strict TypeScript, Swagger/OpenAPI, RBAC guards, global exception filter, structured logs (Pino); CMS adapters extracted to `@seo/cms-adapters` (Shopify/WordPress, mockable fetch); AI search adapters in `@seo/ai-search` (Perplexity/Gemini/OpenRouter/ChatGPT Search, web-grounded only); Google data adapters in `@seo/google-adapters` (GSC/GA4 + OAuth); report exporters pdfkit + exceljs, storage @aws-sdk/client-s3 | `@nestjs/*` **^12.6.3** (`@nestjs/swagger` **^12.1.3**), Express 5.3 |
 | Language | TypeScript | **^7.0.2** everywhere except `apps/api` **^6.0.3** (`@nestjs/swagger@12.1.3` peers `^5.5.0 \|\| ^6.0.0`) |
 | Database | PostgreSQL + Prisma ORM — pinned **5.22.0** for CommonJS interop with the ESM NestJS apps and the validated `$extends` tenant extension | PostgreSQL **16-alpine** (see note), Prisma/@prisma/client **5.22.0** (exact) |
 | Queue / Cache | Redis + BullMQ (single `apps/worker` consuming all queues; crawl + CMS sync processors implemented, others are foundation processors) | Redis **8-alpine**, BullMQ **^6.7.11** (resolved 6.7.14), ioredis ^6.1.1 |
@@ -92,13 +93,13 @@
 | 2 Technical SEO & Crawler | `apps/api/src/crawling` (orchestration), `apps/api/src/technical-seo` (audit rules + CWV), `apps/api/src/structured-data` (Schema.org validator) | `apps/worker/src/crawler/*` — SSRF protection, robots.txt, sitemap parsing, Playwright rendering, HTML/structured-data extraction | `…/websites/[websiteId]/technical` (dashboard + crawl control), `…/technical/issues`, `…/structured-data` | **Implemented** (Phase 3) |
 | 3 E-commerce & SaaS SEO | `apps/api/src/ecommerce`, `apps/api/src/saas`, `apps/api/src/integrations`, `apps/api/src/content`, `apps/api/src/competitors`, `apps/api/src/backlinks` | `apps/worker` sync queue — real Shopify/WordPress import (`src/sync/cms-sync.service.ts`); crawl queue reused for competitor domains | `…/ecommerce`, `…/saas`, `/projects/[id]/content`, `/competitors`, `/backlinks`, `/integrations` | **Implemented** (Phase 4) |
 | 4 AEO / GEO / Entity SEO | `apps/api/src/aeo`, `apps/api/src/ai-search`, `apps/api/src/entities` (+ `apps/api/src/structured-data` from Phase 3) | `apps/worker` ai-visibility queue — real grounded checks (`src/ai-visibility/ai-visibility.service.ts`); parser AEO signals in `src/crawler/html-parser.service.ts` | `/projects/[id]/ai-visibility`, `…/websites/[id]/aeo`, `/projects/[id]/entities` | **Implemented** (Phase 5) |
-| 5 SEO Data Engineering | `analytics`, `integrations` (planned) | `apps/worker` sync queue (GSC/GA4 incremental, planned) | Analytics (GSC, Traffic, Conversions, Reports), anomaly alerts (planned) | Planned |
+| 5 SEO Data Engineering | `apps/api/src/analytics`, `apps/api/src/reports`, `apps/api/src/integrations` (Google connect) | `apps/worker` sync queue — GSC/GA4 incremental processors (`src/sync/google-sync.service.ts`); report generation processor hosted in `apps/api` (`ReportsQueueService`) | `…/websites/[id]/analytics`, `/projects/[id]/reports`, anomaly alerts banner/feed | **Implemented** (Phase 6) |
 | 6 AI Automation & MCP | `ai` (planned; LLM abstraction already in `packages/llm`) | `apps/worker` agent + workflow queues (foundation processors today) | AI & Automation (Agents, MCP Tools, Workflows, History) (planned) | Planned |
 | 7 SaaS Platform | `apps/api/src/auth`, `apps/api/src/users`, `apps/api/src/organizations`, `apps/api/src/integrations` (implemented); `billing`, recommendation center UI planned | `apps/worker` sync queue (CMS, Phase 4) | Login/register + org switcher + integrations (implemented); Recommendation Center, Settings, Billing (planned) | **Partial** (foundations + CMS implemented) |
 
-**Implemented backend modules** (`apps/api/src`): `auth`, `users`, `organizations`, `projects`, `websites`, `crawl` (read-back visualizer), `crawling` (session orchestration + BullMQ producer), `indexability`, `keywords`, `technical-seo`, `structured-data`, `integrations` (encrypted CMS credentials + approval-gated metadata changes), `ecommerce` (page classification + product optimizer), `saas` (intent mapping), `content` (clusters/briefs/calendar), `competitors` (measured compare), `backlinks` (import/overview/lost), `aeo` (readiness heuristics), `ai-search` (providers/prompts/checks/dashboard), `entities` (registry/graph/consistency), `health`, plus `common/` (guards, filters, pipes, interceptors, logger, seo helpers), `config/`, `prisma/`. Shared pure logic: `common/seo/page-classifier.ts`, `keywords/intent-classifier.ts`, `technical-seo/audit-rules.ts`, `structured-data/schema-validator.ts`.
+**Implemented backend modules** (`apps/api/src`): `auth`, `users`, `organizations`, `projects`, `websites`, `crawl` (read-back visualizer), `crawling` (session orchestration + BullMQ producer), `indexability`, `keywords`, `technical-seo`, `structured-data`, `integrations` (encrypted CMS credentials + approval-gated metadata changes), `ecommerce` (page classification + product optimizer), `saas` (intent mapping), `content` (clusters/briefs/calendar), `competitors` (measured compare), `backlinks` (import/overview/lost), `aeo` (readiness heuristics), `ai-search` (providers/prompts/checks/dashboard), `entities` (registry/graph/consistency), `analytics` (GSC/GA4 read models, anomaly detection, notifications), `reports` (PDF/CSV/XLSX exporters, MinIO storage, scheduled generation), `health`, plus `common/` (guards, filters, pipes, interceptors, logger, seo helpers), `config/`, `prisma/`. Shared pure logic: `common/seo/page-classifier.ts`, `keywords/intent-classifier.ts`, `technical-seo/audit-rules.ts`, `structured-data/schema-validator.ts`.
 
-**Implemented worker** (`apps/worker`, single BullMQ application; ESM): `src/crawler/` (`crawler.service.ts` BFS orchestration, `ssrf-protection.service.ts`, `robots-txt.service.ts`, `sitemap.service.ts`, `fetcher.service.ts`, `playwright.service.ts`, `html-parser.service.ts`) wired into the `crawl` queue, and `src/sync/cms-sync.service.ts` wired into the `sync` queue (Shopify/WordPress import via `@seo/cms-adapters`) and `src/ai-visibility/ai-visibility.service.ts` wired into the `ai-visibility` queue (grounded provider checks via `@seo/ai-search`, mention/citation extraction, daily aggregates); remaining queues (`audit`, `agent`, `workflow`, `report`) currently run the validated foundation processor until their phases land. Encrypted credential decryption happens in-process only (ADR-009).
+**Implemented worker** (`apps/worker`, single BullMQ application; ESM): `src/crawler/` (`crawler.service.ts` BFS orchestration, `ssrf-protection.service.ts`, `robots-txt.service.ts`, `sitemap.service.ts`, `fetcher.service.ts`, `playwright.service.ts`, `html-parser.service.ts`) wired into the `crawl` queue, and `src/sync/cms-sync.service.ts` wired into the `sync` queue (Shopify/WordPress import via `@seo/cms-adapters`) and `src/ai-visibility/ai-visibility.service.ts` wired into the `ai-visibility` queue (grounded provider checks via `@seo/ai-search`, mention/citation extraction, daily aggregates), and `src/sync/google-sync.service.ts` wired into the `sync` queue (incremental GSC/GA4 upserts with token refresh + quota handling); remaining queues (`audit`, `agent`, `workflow`) currently run the validated foundation processor until their phases land. Report generation runs as an API-hosted BullMQ processor (`apps/api/src/reports/reports-queue.service.ts`) sharing the `report` queue. Encrypted credential decryption happens in-process only (ADR-009).
 
 **The 7 specialized agents** (SPEC.md §5 Module 6, Phase 7): Technical SEO, Keyword Research, Content SEO, Competitor Analysis, E-commerce SEO, GEO, SEO Strategy — modelled by `Agent.type` (`AgentType` enum); execution planned in `apps/worker` agent queue.
 
@@ -168,6 +169,8 @@ Container_Boundary(backend_b, "Backend — apps/api (NestJS 12 ESM)") {
     Container(ecommerce_module, "E-commerce + SaaS Engines", "NestJS, Prisma", "Page classification, tailored audits, product optimizer, intent mapping")
     Container(content_module, "Content + Competitors + Backlinks", "NestJS, Prisma", "Clusters/briefs/calendar, measured compare, backlink import/analytics")
     Container(ai_geo_module, "AEO + AI Visibility + Entities", "NestJS, @seo/ai-search", "Readiness heuristics, grounded GEO checks, entity registry/graph")
+    Container(analytics_module, "Analytics + Anomaly Detection", "NestJS, @seo/google-adapters", "GSC/GA4 read models, period comparison, rolling Z-score alerts + notifications")
+    Container(reports_module, "Reports Engine", "NestJS, pdfkit/exceljs, MinIO S3", "PDF/CSV/XLSX generation, scheduled repeatable jobs, presigned downloads")
 }
 
 Container_Boundary(workers_b, "Worker — apps/worker (single BullMQ application)") {
@@ -193,6 +196,9 @@ Rel(worker, llm, "HTTPS", "Planned agent processor (Phase 7)")
 Rel(worker, gsc, "HTTPS/OAuth", "Planned GSC/GA4 sync processors (Phase 6)")
 Rel(integrations_module, worker, "BullMQ sync queue", "sync:shopify / sync:wordpress jobs")
 Rel(ai_geo_module, worker, "BullMQ ai-visibility queue", "ai-visibility:check jobs (grounded providers only)")
+Rel(analytics_module, worker, "BullMQ sync queue", "sync:gsc / sync:ga4 incremental jobs")
+Rel(reports_module, minio, "S3 PutObject + presigned GET", "report files in MinIO")
+Rel(reports_module, analytics_module, "DI (read models)", "report data aggregation")
 Rel(integrations_module, shopify, "HTTPS + encrypted token", "Catalog import + approved metadata writes only")
 Rel(integrations_module, wp, "HTTPS REST + App Password", "Catalog import + approved metadata writes only")
 ```
@@ -221,7 +227,8 @@ Container_Boundary(backend, "Backend — apps/api (NestJS 12 modules)") {
     Component(users_svc, "UsersService", "users/", "Profile + memberships")
     Component(orgs_ctrl, "OrganizationsController", "organizations/", "Orgs, members, roles, permissions, usage")
     Component(guards, "JwtAuthGuard + OrganizationGuard + RbacGuard", "common/guards/", "Auth, tenant membership, permission checks")
-    Component(prisma_svc, "PrismaService", "prisma/", "Base + tenant clients, withOrganization ALS scope")    Component(integrations_ctrl, "IntegrationsController", "integrations/", "Connect/status/sync, catalog, metadata changes + approval gate")
+    Component(prisma_svc, "PrismaService", "prisma/", "Base + tenant clients, withOrganization ALS scope")
+    Component(integrations_ctrl, "IntegrationsController", "integrations/", "Connect/status/sync, catalog, metadata changes + approval gate")
     Component(cms_adapters, "ShopifyAdapter + WordPressAdapter", "@seo/cms-adapters", "Mockable fetch, 429 Retry-After handling, OAuth/token flows")
     Component(ecommerce_ctrl, "EcommerceController", "ecommerce/", "Tailored audits, overview, product optimizer")
     Component(page_classifier, "PageClassifier", "common/seo/page-classifier.ts", "Homepage/Category/Product/Brand/Collection/Filtered + SaaS kinds")
@@ -235,6 +242,12 @@ Container_Boundary(backend, "Backend — apps/api (NestJS 12 modules)") {
     Component(ai_providers, "AiSearchProviders", "@seo/ai-search", "Perplexity/Gemini/OpenRouter/ChatGPT-Search grounded adapters")
     Component(entities_ctrl, "EntitiesController", "entities/", "Registry CRUD, extraction, graph, relationships, consistency, mentions")
     Component(consistency, "EntityConsistencyChecks", "entities/entity-consistency.ts", "Pure identifier/duplicate/description/mention alerts")
+    Component(analytics_ctrl, "AnalyticsController", "analytics/", "GSC series/tables/comparison, GA4 overview, anomaly detect/feed, notifications")
+    Component(anomaly_rules, "AnomalyRulesEngine", "analytics/anomaly-rules.ts", "Pure rolling-baseline Z-score/% thresholds with proof")
+    Component(reports_ctrl, "ReportsController", "reports/", "Generate/list/download, schedules CRUD")
+    Component(report_processor, "ReportProcessor (API-hosted Worker)", "reports/reports-queue.service.ts", "BullMQ repeatable schedules + on-demand generation")
+    Component(exporters, "ReportExporters", "reports/exporters.ts", "CSV/XLSX (exceljs)/PDF (pdfkit) renderers")
+    Component(storage_svc, "StorageService", "reports/storage.service.ts", "MinIO/S3 put + presigned GET (aws-sdk)")
 }
 
 Rel(projects_ctrl, websites_ctrl, "REST nesting", "POST/GET /projects/:id/websites")
@@ -258,6 +271,11 @@ Rel(aeo_ctrl, aeo_rules, "pure fn", "evaluateAeoPage")
 Rel(ai_ctrl, ai_providers, "package", "grounded search via authorized APIs only")
 Rel(ai_ctrl, redis, "BullMQ", "enqueue ai-visibility:check")
 Rel(entities_ctrl, consistency, "pure fn", "checkConsistency")
+Rel(analytics_ctrl, anomaly_rules, "pure fn", "evaluateAnomalies")
+Rel(reports_ctrl, report_processor, "DI", "enqueue + repeatable schedules")
+Rel(report_processor, exporters, "pure fns", "render PDF/CSV/XLSX")
+Rel(report_processor, storage_svc, "DI", "upload + presign")
+Rel(reports_ctrl, analytics_ctrl, "DI (shared read models)", "report data aggregation")
 Rel(guards, prisma_svc, "DI", "membership + permissions")
 Rel(projects_ctrl, prisma_svc, "DI", "tenant CRUD")
 Rel(websites_ctrl, prisma_svc, "DI", "tenant CRUD")
@@ -272,7 +290,7 @@ title Deployment Diagram — Docker Compose (root docker-compose.yml)
 Deployment_Node(docker_host, "Docker Host / Kubernetes Cluster", "Linux") {
     Container(frontend, "Web — apps/web", "Next.js 16.5", "Port 3000")
     Container(backend, "API — apps/api", "NestJS 12 ESM", "Port 4000")
-    Container(worker, "Worker — apps/worker", "BullMQ 6 + Chromium", "Queues: crawl + CMS sync + AI visibility (real), others foundation; health :4100")
+    Container(worker, "Worker — apps/worker", "BullMQ 6 + Chromium", "Queues: crawl + CMS/Google sync + AI visibility (real), others foundation; health :4100")
     Container(migrate, "Migrate job", "Prisma 5.22", "profile app: migrate deploy + seed")
     Container(db, "PostgreSQL", "postgres:16-alpine", "Port 5432, Volume: pgdata")
     Container(redis, "Redis", "redis:8-alpine", "Port 6379, Volume: redisdata")
@@ -287,7 +305,7 @@ Rel(backend, db, "TCP", "Prisma Connection Pool")
 Rel(backend, redis, "TCP", "BullMQ producer, cache")
 Rel(worker, redis, "TCP", "BullMQ consumer (dedicated connections)")
 Rel(worker, db, "TCP", "Prisma tenant client")
-Rel(worker, minio, "HTTP", "Snapshot target (planned)")
+Rel(backend, minio, "S3", "Report files (API processor) + presigned downloads")
 Rel(migrate, db, "TCP", "migrate deploy + seed")
 ```
 
@@ -553,6 +571,36 @@ GET    /api/v1/entities/:id/mentions
 POST   /api/v1/entities/:id/mentions
 ```
 
+**Implemented Phase 6 routes (actual paths):**
+
+```
+# Google integrations (IntegrationsModule google connect/callback — OAuth wiring)
+GET    /api/v1/integrations/google/authorize-url?type=GSC|GA4
+POST   /api/v1/integrations/google/connect
+POST   /api/v1/integrations/google/callback
+POST   /api/v1/integrations/:id/sync            # GSC/GA4 branch enqueues sync:gsc / sync:ga4
+
+# Analytics read models (AnalyticsModule)
+GET    /api/v1/websites/:id/analytics/search-performance?from=&to=
+GET    /api/v1/websites/:id/analytics/queries?from=&to=&search=
+GET    /api/v1/websites/:id/analytics/pages?from=&to=
+GET    /api/v1/websites/:id/analytics/comparison?from=&to=&previousFrom=&previousTo=
+GET    /api/v1/websites/:id/analytics/ga4?from=&to=
+POST   /api/v1/websites/:id/analytics/anomalies/detect
+GET    /api/v1/websites/:id/analytics/anomalies
+GET    /api/v1/notifications
+PATCH  /api/v1/notifications/:id/read
+
+# Reports (ReportsModule — API-hosted processor + MinIO)
+POST   /api/v1/websites/:id/reports/generate
+GET    /api/v1/websites/:id/reports
+GET    /api/v1/reports/:reportId/download
+POST   /api/v1/projects/:projectId/report-schedules
+GET    /api/v1/projects/:projectId/report-schedules
+PATCH  /api/v1/report-schedules/:id
+DELETE /api/v1/report-schedules/:id
+```
+
 #### Keywords & Content
 
 ```
@@ -669,10 +717,10 @@ GET    /api/v1/billing/quotas                # Quota limits and remaining
 |---|---|---|---|---|
 | `crawl` | `crawl:session` | `CrawlingModule` (API producer) | `apps/worker` crawler processor (**implemented**) | `jobId = crawl-<sessionId>`; attempts 3, exponential backoff, DLQ; pause/resume/cancel via persisted session status polling |
 | `audit` | `audit:run`, `audit:page` | API on-demand (`TechnicalSeoModule.runAudit`) | `apps/worker` foundation processor (audit executes in API today) | `jobId = crawlSessionId:pageId:ruleVersion` |
-| `sync` | `sync:shopify`, `sync:wordpress` (**implemented** Phase 4), `sync:gsc`, `sync:ga4` (planned) | API `POST /integrations/:id/sync` | `apps/worker` CMS sync processor (implemented for Shopify/WP) | `jobId = sync-<integrationId>-<ts>`; adapter-level 429 retry with Retry-After; integration status/lastSyncAt/lastError updated per outcome |
+| `sync` | `sync:shopify`, `sync:wordpress` (Phase 4), `sync:gsc`, `sync:ga4` (**implemented** Phase 6) | API `POST /integrations/:id/sync` | `apps/worker` CMS + Google sync processors | `jobId = sync-<integrationId>-<ts>`; 429 retry with Retry-After; idempotent natural-key upserts; integration status/lastSyncAt/lastError per outcome |
 | `agent` | `agent:execute` | API / workflow engine | `apps/worker` foundation processor (planned Phase 7) | `jobId = agentExecutionId`; token budget from `Agent.config` |
 | `workflow` | `workflow:execute`, `workflow:resume` | API / approvals | `apps/worker` foundation processor (planned Phase 7) | Execution `version` optimistic lock; approval pauses via persisted state |
-| `report` | `report:generate` | API / scheduler | `apps/worker` foundation processor | `jobId = reportId` |
+| `report` | `report:generate` | API on-demand (`ReportsModule`) + repeatable schedules | API-hosted processor (`ReportsQueueService` Worker) | `jobId = report-<reportId>`; scheduled via `upsertJobScheduler` cron (DAILY/WEEKLY/MONTHLY); files to MinIO with presigned downloads |
 | `ai-visibility` | `ai-visibility:check` | API `POST /projects/:id/ai-visibility/check` (on-demand; schedulable) | `apps/worker` AI visibility processor (**implemented** Phase 5) | `jobId = ai-<promptId>-<provider>-<ts>`; attempts 3/backoff; brand/competitor mention + sentiment extraction; daily `AiVisibilityResult` recompute (score = mentionRate·65 + min(35, avgCitations·7)) |
 
 ### 4.4 Webhook Events (outbound & internal signals)
@@ -744,6 +792,9 @@ seo-intelligence-platform/
 │   ├── cms-adapters/                   # @seo/cms-adapters — Shopify + WordPress adapters (Phase 4)
 │   │   ├── src/{index,types,shopify.adapter,wordpress.adapter}.ts
 │   │   └── test/adapters.spec.ts       # mocked-fetch adapter tests (pagination, 429, payloads)
+│   ├── google-adapters/                # @seo/google-adapters — GSC/GA4 clients + Google OAuth (Phase 6)
+│   │   ├── src/{index,types,oauth,gsc.adapter,ga4.adapter}.ts
+│   │   └── test/adapters.spec.ts       # mocked Google APIs (pagination, 429, OAuth refresh)
 │   ├── ai-search/                      # @seo/ai-search — grounded AI search providers (Phase 5)
 │   │   ├── src/{index,types,registry}.ts
 │   │   ├── src/{perplexity,gemini,openrouter,openai-search}.adapter.ts
@@ -758,7 +809,8 @@ seo-intelligence-platform/
 │       │       ├── 20261213033927_phase2_module1/
 │       │       ├── 20261214224801_phase4_module3/
 │       │       ├── 20261215074532_phase5_aeo_geo_entity/
-│       │       └── 20261215074802_phase5_openrouter_engine/
+│       │       ├── 20261215074802_phase5_openrouter_engine/
+│       │       └── 20261215100814_phase6_data_engineering/
 │       ├── src/{client,tenant-context,index,seed}.ts
 │       └── test/tenant-isolation.spec.ts
 ├── apps/
@@ -788,7 +840,9 @@ seo-intelligence-platform/
 │   │   │   ├── backlinks/              # import (dedupe), overview analytics, lost detection
 │   │   │   ├── aeo/                    # answer-readiness heuristics (aeo-rules.ts) + audit persistence
 │   │   │   ├── ai-search/              # providers (encrypted), prompts, checks enqueue, dashboard/trends
-│   │   │   └── entities/               # registry CRUD, extraction, graph, consistency, mentions
+│   │   │   ├── entities/               # registry CRUD, extraction, graph, consistency, mentions
+│   │   │   ├── analytics/              # GSC/GA4 read models, comparison, anomaly-rules.ts, notifications
+│   │   │   └── reports/                # exporters (PDF/CSV/XLSX), MinIO storage, schedules, API-hosted processor
 │   │   │   ├── health/                 # GET /api/v1/health (public)
 │   │   │   ├── config/                 # ConfigModule (global) + env validation
 │   │   │   ├── prisma/                 # PrismaService (base + tenant clients)
@@ -833,7 +887,8 @@ seo-intelligence-platform/
 │   │       │   ├── query-provider.tsx
 │   │   │   ├── org-switcher.tsx
 │   │   │   └── ui/{button,badge,input}.tsx
-│   │       ├── integrations/             # CMS setup, catalog, optimizer, approval modal + history
+│   │       ├── reports/                  # Reports Center (builder, schedules, downloads)
+│   │       └── integrations/             # CMS setup, catalog, optimizer, approval modal + history
 │   │       └── lib/{api,utils}.ts      # typed API client (JWT + X-Organization-ID), cn()
 │   └── worker/                         # @seo/worker — BullMQ 6 ESM, single application for all queues
 │       ├── Dockerfile                  # + Chromium for optional Playwright rendering
@@ -851,7 +906,8 @@ seo-intelligence-platform/
 │       │       ├── playwright.service.ts       # optional Chromium rendering (playwright-core)
 │       │       └── html-parser.service.ts      # Cheerio meta/links/headings + JSON-LD/Microdata/RDFa
 │       ├── sync/
-│       │   └── cms-sync.service.ts     # Shopify/WP import → CatalogItem + WebsitePage (Phase 4)
+│       │   ├── cms-sync.service.ts     # Shopify/WP import → CatalogItem + WebsitePage (Phase 4)
+│       │   └── google-sync.service.ts  # GSC/GA4 incremental sync, token refresh, idempotent upserts (Phase 6)
 │       ├── ai-visibility/
 │       │   └── ai-visibility.service.ts  # grounded checks: mentions/citations/sentiment/daily aggregates
 │       └── test/
@@ -859,7 +915,8 @@ seo-intelligence-platform/
 │           ├── crawler.spec.ts           # SSRF/robots/sitemap/parser/fetcher unit tests
 │           ├── crawler-integration.spec.ts  # full session vs fake fetcher, real DB persistence
 │           ├── cms-sync-integration.spec.ts  # fake WP server + real DB sync (encrypted seed)
-│           └── ai-visibility-integration.spec.ts  # fake provider + real DB GEO processor test
+│           ├── ai-visibility-integration.spec.ts  # fake provider + real DB GEO processor test
+│           └── google-sync-integration.spec.ts  # fake Google APIs + real DB sync idempotency test
 └── scripts/
     ├── setup.sh                        # first-time setup (env, infra, migrate, seed)
     └── generate-types.sh               # prisma generate + fetch OpenAPI from running API
@@ -899,6 +956,6 @@ Canonical files in [`docs/adr/`](docs/adr/). Summary:
 
 ---
 
-**Implementation verification (post Phase 5)**: `pnpm build` 12/12 · `pnpm typecheck` 19/19 · `pnpm test` 19/19 tasks (**191 tests passed**: API 119, worker 27, ai-search 6, cms-adapters 8, prisma 5, validators 9, crypto 9, llm 5, types 3) · Prisma migrations applied (through `20261215074802_phase5_openrouter_engine`) · GEO demo state proven (no provider → explicit unconfigured, zero fabricated checks; encrypted connect → BullMQ job in Redis; worker processor tested with fake provider: mentions/citations/sentiment/daily aggregate persisted).
+**Implementation verification (post Phase 6)**: `pnpm build` 13/13 · `pnpm typecheck` 21/21 · `pnpm test` 21/21 tasks (**223 tests passed**: API 142, worker 29, google-adapters 7, ai-search 6, cms-adapters 8, prisma 5, validators 9, crypto 9, llm 5, types 3) · Prisma migrations applied (through `20261215100814_phase6_data_engineering`) · GSC/GA4 connect + worker sync proven against fake Google servers (idempotent re-runs); anomaly alerts persisted with Z-score proof; PDF/CSV reports generated to MinIO and downloaded via presigned URLs in integration tests.
 
-**Next Step**: **Phase 6 — Module 5: SEO Data Engineering** (GSC/GA4 incremental sync processors in `apps/worker`, anomaly detection, scheduled reports per §1.4/§4 contracts).
+**Next Step**: **Phase 7 — Module 6: AI Automation & MCP** (agent registry execution, MCP server/tools, workflow engine with human-in-the-loop approvals per §1.4/§4 contracts).
