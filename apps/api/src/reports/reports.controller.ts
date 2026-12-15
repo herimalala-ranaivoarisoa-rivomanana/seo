@@ -32,6 +32,7 @@ import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
 import { requireContext } from "../common/utils/request-context.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { ReportsService } from "./reports.service.js";
+import { RequireQuota } from "../billing/quota.decorator.js";
 
 /** Reports endpoints: on-demand generation, scheduled reports, secure downloads. */
 @ApiTags("reports")
@@ -80,6 +81,7 @@ export class ReportsController {
     return this.reports.downloadUrl(ctx.organization.id, ctx.user.userId, reportId);
   }
 
+  @RequireQuota("scheduledReports")
   @Post("projects/:projectId/report-schedules")
   @RequirePermissions("report:create")
   @ApiOperation({ summary: "Create a scheduled report (daily/weekly/monthly via BullMQ repeatable job)" })

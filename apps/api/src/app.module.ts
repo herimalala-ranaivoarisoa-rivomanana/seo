@@ -12,6 +12,11 @@ import { HealthModule } from "./health/health.module.js";
 import { IndexabilityModule } from "./indexability/indexability.module.js";
 import { KeywordResearchModule } from "./keywords/keyword-research.module.js";
 import { AeoModule } from "./aeo/aeo.module.js";
+import { BillingModule } from "./billing/billing.module.js";
+import { QuotaGuard } from "./billing/quota.guard.js";
+import { DashboardModule } from "./dashboard/dashboard.module.js";
+import { NotificationsModule } from "./notifications/notifications.module.js";
+import { RecommendationsModule } from "./recommendations/recommendations.module.js";
 import { AgentsModule } from "./agents/agents.module.js";
 import { AiModule } from "./ai/ai.module.js";
 import { AnalyticsModule } from "./analytics/analytics.module.js";
@@ -82,11 +87,16 @@ import { WebsitesModule } from "./websites/websites.module.js";
     AiModule,
     AgentsModule,
     WorkflowsModule,
+    BillingModule,
+    NotificationsModule,
+    RecommendationsModule,
+    DashboardModule,
   ],
   providers: [
     AppLoggerService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: QuotaGuard },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: OrganizationContextInterceptor },

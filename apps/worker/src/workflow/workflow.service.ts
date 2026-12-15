@@ -479,6 +479,29 @@ export class WorkflowService {
         },
         select: { id: true },
       });
+      // Module 7 trigger: notify OWNER/ADMIN members that approval is pending.
+      try {
+        const approvers = await tenant.organizationMember.findMany({
+          where: { organizationId: orgId },
+          include: { role: { select: { name: true } } },
+          take: 50,
+        });
+        for (const member of approvers) {
+          if (member.role?.name !== "OWNER" && member.role?.name !== "ADMIN") continue;
+          await tenant.notification.create({
+            data: {
+              organizationId: orgId,
+              userId: member.userId,
+              type: "WORKFLOW_APPROVAL_PENDING",
+              title: node.label,
+              message: description,
+              data: { approvalId: approval.id, executionId: execution.id, workflowId: execution.workflowId },
+            },
+          });
+        }
+      } catch (error) {
+        args.log.warn({ err: error instanceof Error ? error.message : String(error) }, "approval pending notification failed");
+      }
       return { output: { approvalId: approval.id, status: "WAITING_APPROVAL" }, paused: true, approvalId: approval.id };
     }
 

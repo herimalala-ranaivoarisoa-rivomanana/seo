@@ -471,6 +471,25 @@ export class CrawlerService {
         data: { lastCrawledAt: new Date() },
       });
       log.info({ stats }, "crawl session completed");
+      // Module 7 trigger: organization broadcast that the crawl finished.
+      await tenant.notification
+        .create({
+          data: {
+            organizationId: job.organizationId,
+            type: "CRAWL_COMPLETED",
+            title: "Crawl completed",
+            message: `Crawl finished: ${stats.pagesCrawled} page(s) crawled, ${stats.pagesFailed} failed.`,
+            data: {
+              websiteId: job.websiteId,
+              crawlSessionId: job.crawlSessionId,
+              pagesCrawled: stats.pagesCrawled,
+              pagesFailed: stats.pagesFailed,
+            },
+          },
+        })
+        .catch((error: unknown) =>
+          log.warn({ err: error instanceof Error ? error.message : String(error) }, "crawl completion notification failed"),
+        );
       return { sessionId: job.crawlSessionId, status: "COMPLETED", ...stats, edgesResolved: edges.length };
     } catch (error) {
       stats.durationMs = Date.now() - startedAt;

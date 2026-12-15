@@ -116,6 +116,11 @@ describeDb("API integration (auth, RBAC, tenant isolation)", () => {
 
   it("organization usage is tenant-scoped and requires membership", async () => {
     const orgId = ownerTokens.organization?.id as string;
+    await request(httpServer)
+      .post("/api/v1/billing/plan")
+      .set({ authorization: `Bearer ${ownerTokens.accessToken}`, "x-organization-id": orgId })
+      .send({ plan: "AGENCY" })
+      .expect(201);
     // Owner with header: PASS (real counters, initially zero-ish)
     const ok = await request(httpServer)
       .get(`/api/v1/organizations/${orgId}/usage`)

@@ -34,6 +34,7 @@ import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
 import { requireContext } from "../common/utils/request-context.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { AiSearchService } from "./ai-search.service.js";
+import { RequireQuota } from "../billing/quota.decorator.js";
 
 /** AI Visibility (GEO) endpoints: providers, prompts, checks, dashboard, trends. */
 @ApiTags("ai-visibility")
@@ -135,6 +136,7 @@ export class AiSearchController {
     await this.aiSearch.removePrompt(ctx.organization.id, ctx.user.userId, id);
   }
 
+  @RequireQuota("aiRuns")
   @Post("projects/:projectId/ai-visibility/check")
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions("crawl:execute")

@@ -491,32 +491,4 @@ export class AnalyticsService {
       }),
     );
   }
-
-  /** Notifications for the caller (personal + org broadcasts), newest first. */
-  async listNotifications(organizationId: string, actorId: string, pagination: CursorPagination) {
-    const rows = await this.prisma.withOrganization(organizationId, actorId, async () =>
-      this.prisma.tenant.notification.findMany({
-        where: { OR: [{ userId: actorId }, { userId: null }] },
-        ...cursorArgs(pagination),
-      }),
-    );
-    return paginateRows(rows, pagination);
-  }
-
-  async markNotificationRead(organizationId: string, actorId: string, notificationId: string) {
-    const found = await this.prisma.withOrganization(organizationId, actorId, async () =>
-      this.prisma.tenant.notification.findFirst({
-        where: { id: notificationId, OR: [{ userId: actorId }, { userId: null }] },
-        select: { id: true },
-      }),
-    );
-    if (!found) throw new NotFoundException("Notification not found");
-    return this.prisma.withOrganization(organizationId, actorId, async () =>
-      this.prisma.tenant.notification.update({
-        where: { id: notificationId },
-        data: { readAt: new Date() },
-      }),
-    );
-  }
-
 }

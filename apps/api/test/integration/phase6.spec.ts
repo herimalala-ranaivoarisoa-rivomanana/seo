@@ -165,6 +165,8 @@ describeDb("Phase 6 Module 5 (GSC/GA4, analytics, anomalies, reports)", () => {
       .expect(201);
     owner = ownerRes.body as TokenPairBody;
     orgId = owner.organization?.id as string;
+    // Phase 8: quota enforcement is live — legacy suites run on an unmetered (AGENCY) org.
+    await prisma.base.organization.update({ where: { id: orgId }, data: { plan: "AGENCY" } });
     ownerUserId = owner.user.id;
 
     const outsiderRes = await request(httpServer)

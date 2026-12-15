@@ -85,4 +85,13 @@ export class UsersService {
         })),
     };
   }
+  /** Updates the signed-in user's display name (Settings -> Profile). */
+  async updateProfile(userId: string, input: { name: string }) {
+    return this.prisma.base.user.update({
+      where: { id: userId },
+      data: { name: input.name },
+      select: { id: true, email: true, name: true, image: true, emailVerified: true },
+    });
+  }
+
 }

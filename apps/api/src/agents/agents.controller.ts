@@ -26,6 +26,7 @@ import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
 import { requireContext } from "../common/utils/request-context.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { AgentsService } from "./agents.service.js";
+import { RequireQuota } from "../billing/quota.decorator.js";
 
 /** Agents endpoints (Module 6): catalog, manual trigger, execution trace. */
 @ApiTags("agents")
@@ -47,6 +48,7 @@ export class AgentsController {
     return this.agents.listAgents(ctx.organization.id, ctx.user.userId, projectId);
   }
 
+  @RequireQuota("aiRuns")
   @Post("projects/:projectId/agents/:agentRef/execute")
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions("agent:execute")

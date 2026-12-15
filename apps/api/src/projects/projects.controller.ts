@@ -33,6 +33,7 @@ import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { WebsitesService } from "../websites/websites.service.js";
 import { ProjectsService } from "./projects.service.js";
+import { RequireQuota } from "../billing/quota.decorator.js";
 
 /** Resolves the mandatory org/user context or fails closed. */
 function requireContext(
@@ -143,6 +144,7 @@ export class ProjectsController {
     return this.websites.listByProject(ctx.organization.id, ctx.user.userId, projectId);
   }
 
+  @RequireQuota("websites")
   @Post(":projectId/websites")
   @RequirePermissions("website:create")
   @ApiOperation({ summary: "Add a website to a project" })

@@ -20,6 +20,7 @@ import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
 import { requireContext } from "../common/utils/request-context.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { CrawlingService } from "./crawling.service.js";
+import { RequireQuota } from "../billing/quota.decorator.js";
 
 /** Crawl control endpoints: start, pause, resume, cancel. */
 @ApiTags("crawling")
@@ -29,6 +30,7 @@ import { CrawlingService } from "./crawling.service.js";
 export class CrawlingController {
   constructor(@Inject(CrawlingService) private readonly crawling: CrawlingService) {}
 
+  @RequireQuota("crawledPages")
   @Post("websites/:id/crawl")
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions("crawl:execute")

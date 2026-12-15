@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, UnauthorizedException } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, UnauthorizedException, Patch } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
-import { loginSchema, refreshSchema, registerSchema, type LoginInput, type RefreshInput, type RegisterInput } from "@seo/validators";
+import { loginSchema, refreshSchema, registerSchema, updateProfileSchema, type LoginInput, type RefreshInput, type RegisterInput, type UpdateProfileInput } from "@seo/validators";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
 import { Public } from "../common/decorators/public.decorator.js";
 import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
@@ -83,4 +83,15 @@ export class AuthController {
     if (!profile) throw new UnauthorizedException("User no longer exists");
     return profile;
   }
+  @Patch("me")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Update the current user profile (display name)" })
+  async updateMe(
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Body(zodPipe(updateProfileSchema)) input: UpdateProfileInput,
+  ) {
+    if (!user) throw new UnauthorizedException("Authentication required");
+    return this.users.updateProfile(user.userId, input);
+  }
+
 }

@@ -153,6 +153,23 @@ export class GoogleSyncService {
     await tenant.integration
       .update({ where: { id: integrationId }, data: { status: "ERROR", lastError: message } })
       .catch(() => undefined);
+    // Module 7 trigger: organization broadcast on sync failure.
+    const integration = await tenant.integration
+      .findFirst({ where: { id: integrationId }, select: { organizationId: true, type: true, name: true } })
+      .catch(() => null);
+    if (integration) {
+      await tenant.notification
+        .create({
+          data: {
+            organizationId: integration.organizationId,
+            type: "INTEGRATION_SYNC_FAILED",
+            title: "Integration sync failed",
+            message: `${integration.name} (${integration.type}) sync failed: ${message}`,
+            data: { integrationId, integrationType: integration.type },
+          },
+        })
+        .catch(() => undefined);
+    }
   }
 
   private async markSynced(

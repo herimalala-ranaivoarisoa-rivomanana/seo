@@ -17,6 +17,7 @@ import {
   type AuditPageInput,
 } from "./audit-rules.js";
 import { PageSpeedService } from "./pagespeed.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { evaluateLocalBusinessChecks } from "./local-business.rules.js";
 import { isLocalBusinessSchemaType } from "../structured-data/schema-validator.js";
 
@@ -41,6 +42,7 @@ export class TechnicalSeoService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PageSpeedService) private readonly pagespeed: PageSpeedService,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
   ) {}
 
   private async assertWebsite(organizationId: string, actorId: string, websiteId: string) {
@@ -301,6 +303,14 @@ export class TechnicalSeoService {
         },
       });
       return { audit, issuesCreated };
+    });
+
+    await this.notifications.emitQuietly(organizationId, actorId, {
+      userId: actorId,
+      type: "AUDIT_COMPLETED",
+      title: "Technical audit completed",
+      message: `Technical audit finished with overall score ${overall} — ${result.issuesCreated} new issue(s) recorded.`,
+      data: { websiteId, auditId: result.audit.id, overallScore: overall, issuesCreated: result.issuesCreated },
     });
 
     return {

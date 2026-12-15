@@ -43,6 +43,7 @@ import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
 import { requireContext } from "../common/utils/request-context.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { KeywordResearchService } from "./keyword-research.service.js";
+import { RequireQuota } from "../billing/quota.decorator.js";
 
 /** Keyword Research Manager endpoints: keywords, groups, targets, rankings, intent classification. */
 @ApiTags("keywords")
@@ -88,6 +89,7 @@ export class KeywordResearchController {
     });
   }
 
+  @RequireQuota("trackedKeywords")
   @Post("projects/:projectId/keywords")
   @RequirePermissions("keyword:create")
   @ApiOperation({ summary: "Create a keyword (intent auto-classified when omitted)" })
@@ -101,6 +103,7 @@ export class KeywordResearchController {
     return this.keywords.createKeyword(ctx.organization.id, ctx.user.userId, projectId, input);
   }
 
+  @RequireQuota("trackedKeywords")
   @Post("projects/:projectId/keywords/bulk")
   @RequirePermissions("keyword:create")
   @ApiOperation({ summary: "Bulk-import keywords (max 500; duplicates skipped)" })

@@ -1478,3 +1478,212 @@ export function approveWorkflowApproval(approvalId: string, note?: string): Prom
 export function rejectWorkflowApproval(approvalId: string, note?: string): Promise<WorkflowApprovalRecord> {
   return apiPost(`/workflow-approvals/${approvalId}/reject`, note ? { note } : {});
 }
+
+// ============================================================================
+// Phase 8 — Module 7: Executive Dashboard, Recommendation Center,
+// Notifications, Billing & Quotas, Settings
+// ============================================================================
+
+export interface ExecutiveDashboard {
+  organization: { name: string | null; plan: string };
+  totals: { websites: number; projects: number };
+  seoHealth: { averageScore: number | null; source: string };
+  organic28d: {
+    windowDays: number; clicks: number; impressions: number; ctr: number; position: number;
+    ga4: { sessions: number; users: number; conversions: number; totalRevenue: number };
+  };
+  openIssues: { total: number; bySeverity: Record<string, number> };
+  aiVisibility: { score: number | null };
+  topRecommendations: Array<{
+    id: string; title: string; type: string; priority: string;
+    impactScore: number; effortScore: number; projectId: string | null; websiteId: string | null;
+    project: { id: string; name: string } | null;
+  }>;
+  recentAgentActivity: Array<{
+    id: string; status: string; costUsd: number | null; createdAt: string;
+    agent: { id: string; name: string; type: string };
+  }>;
+  sources: {
+    technicalAudits: { synced: boolean; auditedWebsites: number };
+    searchConsole: { synced: boolean };
+    ga4: { synced: boolean };
+    aiVisibility: { synced: boolean };
+  };
+  demo: boolean;
+  message?: string;
+  generatedAt: string;
+}
+
+export interface RecommendationRecord {
+  id: string;
+  title: string;
+  description: string;
+  rationale: string;
+  type: string;
+  status: string;
+  priority: string;
+  impactScore: number;
+  effortScore: number;
+  projectId: string | null;
+  websiteId: string | null;
+  assigneeId: string | null;
+  dueDate: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  project: { id: string; name: string } | null;
+  website: { id: string; name: string; url: string } | null;
+  assignee: { id: string; name: string | null; email: string } | null;
+}
+
+export interface NotificationRecord {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  data: Record<string, unknown>;
+  readAt: string | null;
+  userId: string | null;
+  createdAt: string;
+}
+
+export interface BillingPlanInfo {
+  plan: string;
+  limits: Record<string, number>;
+  current: boolean;
+  purchasableViaStripe: boolean;
+}
+
+export interface BillingUsageInfo {
+  plan: string;
+  nextPlan: string | null;
+  periodStart: string;
+  limits: Record<string, number>;
+  usage: Record<string, { current: number; limit: number; remaining: number; percent: number; monthly: boolean }>;
+}
+
+export interface OrganizationMemberRecord {
+  id: string;
+  userId: string;
+  joinedAt: string;
+  user: { id: string; email: string; name: string | null };
+  role: { id: string; name: string };
+}
+
+export function fetchExecutiveDashboard(): Promise<ExecutiveDashboard> {
+  return apiGet("/dashboard/executive");
+}
+
+export function fetchRecommendations(params: {
+  status?: string; priority?: string; type?: string; projectId?: string; websiteId?: string;
+  assigneeId?: string; search?: string; unassigned?: boolean;
+}): Promise<CursorPage<RecommendationRecord>> {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") qs.set(key, String(value));
+  }
+  qs.set("limit", "100");
+  return apiGet(`/recommendations?${qs.toString()}`);
+}
+
+export function fetchRecommendation(id: string): Promise<RecommendationRecord & { auditTrail: Array<Record<string, unknown>> }> {
+  return apiGet(`/recommendations/${id}`);
+}
+
+export function acceptRecommendation(id: string, note?: string): Promise<RecommendationRecord> {
+  return apiPost(`/recommendations/${id}/accept`, note ? { note } : {});
+}
+
+export function rejectRecommendation(id: string, note?: string): Promise<RecommendationRecord> {
+  return apiPost(`/recommendations/${id}/reject`, note ? { note } : {});
+}
+
+export function deferRecommendation(id: string, body: { dueDate?: string; note?: string }): Promise<RecommendationRecord> {
+  return apiPost(`/recommendations/${id}/defer`, body);
+}
+
+export function assignRecommendation(id: string, userId: string): Promise<RecommendationRecord> {
+  return apiPost(`/recommendations/${id}/assign`, { userId });
+}
+
+export function completeRecommendation(id: string, note?: string): Promise<RecommendationRecord> {
+  return apiPost(`/recommendations/${id}/complete`, note ? { note } : {});
+}
+
+export function verifyRecommendation(id: string, note?: string): Promise<{ recommendationId: string; verified: boolean; evidence: string; checkedAt: string }> {
+  return apiPost(`/recommendations/${id}/verify`, note ? { note } : {});
+}
+
+export function fetchNotifications(params: { type?: string; unreadOnly?: boolean }): Promise<CursorPage<NotificationRecord>> {
+  const qs = new URLSearchParams({ limit: "100" });
+  if (params.type) qs.set("type", params.type);
+  if (params.unreadOnly) qs.set("unreadOnly", "true");
+  return apiGet(`/notifications?${qs.toString()}`);
+}
+
+export function fetchUnreadNotificationCount(): Promise<{ unread: number }> {
+  return apiGet("/notifications/unread-count");
+}
+
+export function markNotificationRead(id: string): Promise<NotificationRecord> {
+  return apiPatch(`/notifications/${id}/read`, {});
+}
+
+export function markAllNotificationsRead(): Promise<{ updated: number }> {
+  return apiPatch("/notifications/read-all", {});
+}
+
+export function fetchNotificationChannels(): Promise<{ email: { provider: string; configured: boolean } }> {
+  return apiGet("/notifications/channels");
+}
+
+export function fetchBillingPlans(): Promise<{ currentPlan: string; nextPlan: string | null; provider: string; billingConfigured: boolean; plans: BillingPlanInfo[] }> {
+  return apiGet("/billing/plans");
+}
+
+export function fetchBillingUsage(): Promise<BillingUsageInfo> {
+  return apiGet("/billing/usage");
+}
+
+export function fetchBillingSubscription(): Promise<{ plan: string; provider: string; billingConfigured: boolean; mode: string; subscription: Record<string, unknown> | null }> {
+  return apiGet("/billing/subscription");
+}
+
+export function billingCheckout(plan: string): Promise<{ mode: string; url?: string; sessionId?: string; reason?: string; plan: string }> {
+  return apiPost("/billing/checkout", { plan });
+}
+
+export function billingChangePlan(plan: string): Promise<{ plan: string; mode: string; nextPlan: string | null }> {
+  return apiPost("/billing/plan", { plan });
+}
+
+export function updateMyProfile(name: string): Promise<{ id: string; email: string; name: string | null }> {
+  return apiPatch("/auth/me", { name });
+}
+
+export function fetchOrganizationById(organizationId: string): Promise<{ id: string; name: string; slug: string; logo: string | null; plan: string }> {
+  return apiGet(`/organizations/${organizationId}`);
+}
+
+export function updateOrganization(organizationId: string, body: { name?: string; logo?: string | null }): Promise<{ id: string; name: string; logo: string | null }> {
+  return apiPatch(`/organizations/${organizationId}`, body);
+}
+
+export function fetchOrganizationMembers(organizationId: string): Promise<OrganizationMemberRecord[]> {
+  return apiGet(`/organizations/${organizationId}/members`);
+}
+
+export function inviteOrganizationMember(organizationId: string, body: { email: string; roleName: string }): Promise<unknown> {
+  return apiPost(`/organizations/${organizationId}/members/invite`, body);
+}
+
+export function updateOrganizationMemberRole(organizationId: string, userId: string, roleName: string): Promise<unknown> {
+  return apiPatch(`/organizations/${organizationId}/members/${userId}`, { roleName });
+}
+
+export function removeOrganizationMember(organizationId: string, userId: string): Promise<void> {
+  return apiDelete<void>(`/organizations/${organizationId}/members/${userId}`);
+}
+
+export function fetchOrganizationRoles(organizationId: string): Promise<Array<{ id: string; name: string; permissions: Array<{ name: string }> }>> {
+  return apiGet(`/organizations/${organizationId}/roles`);
+}

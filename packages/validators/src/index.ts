@@ -681,3 +681,68 @@ export const approvalDecisionSchema = z
   })
   .strict();
 export type ApprovalDecisionInput = z.infer<typeof approvalDecisionSchema>;
+
+// ============================================================================
+// Phase 8 — Module 7: Unified SaaS Platform (recommendations, profile, billing)
+// ============================================================================
+
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+  })
+  .strict();
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const listRecommendationsQuerySchema = z
+  .object({
+    status: z.enum(["PENDING", "APPROVED", "REJECTED", "IN_PROGRESS", "COMPLETED", "DEFERRED"]).optional(),
+    priority: z.enum(["CRITICAL", "HIGH", "MEDIUM", "LOW"]).optional(),
+    type: z.enum(["FIX_ISSUE", "CREATE_CONTENT", "OPTIMIZE_PAGE", "TARGET_KEYWORD", "UPDATE_SCHEMA", "DISAVOW_LINK"]).optional(),
+    projectId: z.string().min(1).optional(),
+    websiteId: z.string().min(1).optional(),
+    assigneeId: z.string().min(1).optional(),
+    search: z.string().trim().min(1).max(200).optional(),
+    unassigned: z.string().optional(),
+    cursor: z.string().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+export type ListRecommendationsQueryInput = z.infer<typeof listRecommendationsQuerySchema>;
+
+export const assignRecommendationSchema = z
+  .object({
+    userId: z.string().min(1),
+  })
+  .strict();
+export type AssignRecommendationInput = z.infer<typeof assignRecommendationSchema>;
+
+export const deferRecommendationSchema = z
+  .object({
+    dueDate: z.string().datetime().optional(),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type DeferRecommendationInput = z.infer<typeof deferRecommendationSchema>;
+
+export const recommendationNoteSchema = z
+  .object({
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type RecommendationNoteInput = z.infer<typeof recommendationNoteSchema>;
+
+export const billingPlanSchema = z
+  .object({
+    plan: z.enum(["FREE", "STARTER", "PROFESSIONAL", "AGENCY"]),
+  })
+  .strict();
+export type BillingPlanInput = z.infer<typeof billingPlanSchema>;
+
+export const checkoutPlanSchema = z
+  .object({
+    plan: z.enum(["FREE", "STARTER", "PROFESSIONAL", "AGENCY"]),
+    successUrl: z.string().url().optional(),
+    cancelUrl: z.string().url().optional(),
+  })
+  .strict();
+export type CheckoutPlanInput = z.infer<typeof checkoutPlanSchema>;

@@ -31,6 +31,7 @@ import { RbacGuard } from "../common/guards/rbac.guard.js";
 import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { OrganizationsService } from "./organizations.service.js";
+import { RequireQuota } from "../billing/quota.decorator.js";
 
 /**
  * Organization endpoints.
@@ -110,6 +111,7 @@ export class OrganizationsController {
     return this.organizations.listMembers(organization.id, user.userId);
   }
 
+  @RequireQuota("members")
   @Post(":id/members/invite")
   @UseGuards(OrganizationGuard, RbacGuard)
   @RequirePermissions("member:invite")

@@ -354,7 +354,7 @@ export default function IntegrationsPage() {
         <strong>LOCAL businesses and custom/headless CONTENT sites</strong> without WordPress or Shopify don’t need a
         CMS connection: they are analyzed directly via the <strong>Built-in Web Crawler</strong>, the{" "}
         <strong>Structured Data Analyzer</strong> (including prioritized LocalBusiness checks for LOCAL projects), and{" "}
-        <strong>Google Search Console</strong> once its OAuth connector lands in Phase 6.
+        <strong>Google Search Console</strong> — OAuth connector available now; connect below to sync Search Console data.
       </p>
 
       <div className="rounded-lg border bg-card p-4 shadow-sm">
@@ -394,7 +394,8 @@ export default function IntegrationsPage() {
                       ))
                     )}
                     {entry.status === "builtin" ? <Badge variant="success">ACTIVE BY DEFAULT</Badge> : null}
-                    {entry.status === "planned" ? <Badge variant="warning">Phase 6 OAuth</Badge> : null}
+                    {entry.status === "planned" ? <Badge variant="warning">Planned</Badge> : null}
+                    {entry.status === "available" ? <Badge variant="success">AVAILABLE</Badge> : null}
                     {entry.type === "WORDPRESS" ? <Badge variant="secondary">Blog</Badge> : null}
                   </div>
                   <p className="text-xs text-muted-foreground">{entry.guidanceNote}</p>
@@ -464,7 +465,7 @@ export default function IntegrationsPage() {
         ) : null}
       </div>
 
-      {/* Google Search Console & GA4 (universal, Phase 6 OAuth wiring) */}
+      {/* Google Search Console & GA4 (universal — OAuth connectors available) */}
       <form
         className="space-y-3 rounded-lg border bg-card p-4 shadow-sm"
         onSubmit={(e) => {
@@ -479,7 +480,7 @@ export default function IntegrationsPage() {
           <Badge variant="outline">SAAS</Badge>
           <Badge variant="outline">CONTENT</Badge>
           <Badge variant="outline">LOCAL</Badge>
-          <Badge variant="warning">OAuth wired in Phase 6</Badge>
+          <Badge variant="success">AVAILABLE — OAuth CONNECTED VIA GOOGLE</Badge>
         </div>
         <p className="text-sm text-muted-foreground">
           Universal across every project type. Paste tokens from Google OAuth (refresh token enables automatic

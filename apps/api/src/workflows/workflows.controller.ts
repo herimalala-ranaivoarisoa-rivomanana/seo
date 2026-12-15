@@ -34,6 +34,7 @@ import { zodPipe } from "../common/pipes/zod-validation.pipe.js";
 import { requireContext } from "../common/utils/request-context.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { WorkflowsService } from "./workflows.service.js";
+import { RequireQuota } from "../billing/quota.decorator.js";
 
 /** Workflow + HITL endpoints (Module 6, ADR-005). */
 @ApiTags("workflows")
@@ -105,6 +106,7 @@ export class WorkflowsController {
     await this.workflows.deleteWorkflow(ctx.organization.id, ctx.user.userId, id);
   }
 
+  @RequireQuota("workflowExecutions")
   @Post("workflows/:id/execute")
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions("workflow:execute")

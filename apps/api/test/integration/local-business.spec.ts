@@ -69,6 +69,8 @@ describeDb("LOCAL LocalBusiness audit prioritization + integrations guidance", (
       .expect(201);
     owner = ownerRes.body as TokenPairBody;
     orgId = owner.organization?.id as string;
+    // Phase 8: quota enforcement is live — legacy suites run on an unmetered (AGENCY) org.
+    await prisma.base.organization.update({ where: { id: orgId }, data: { plan: "AGENCY" } });
 
     const outsiderRes = await request(httpServer)
       .post("/api/v1/auth/register")
@@ -220,7 +222,7 @@ describeDb("LOCAL LocalBusiness audit prioritization + integrations guidance", (
     expect(byType.get("WORDPRESS")?.supportedProjectTypes).toEqual(["CONTENT", "LOCAL", "SAAS"]);
     expect(byType.get("SHOPIFY")?.recommendedProjectTypes).toEqual(["ECOMMERCE"]);
     expect(byType.get("GSC")?.supportedProjectTypes).toEqual(["ECOMMERCE", "SAAS", "CONTENT", "LOCAL"]);
-    expect(byType.get("GA4")?.status).toBe("planned");
+    expect(byType.get("GA4")?.status).toBe("available");
     expect(byType.get("CRAWLER")?.activeByDefault).toBe(true);
     expect(byType.get("CRAWLER")?.status).toBe("builtin");
 

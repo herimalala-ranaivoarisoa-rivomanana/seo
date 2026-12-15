@@ -1,7 +1,7 @@
 # Migration runner: applies Prisma migrations and seeds RBAC reference data.
 FROM node:22-alpine AS base
 WORKDIR /repo
-RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
 COPY package.json pnpm-workspace.yaml turbo.json tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/api/package.json apps/api/tsconfig.json ./apps/api/

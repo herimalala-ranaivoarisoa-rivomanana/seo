@@ -29,7 +29,7 @@ import { requireContext } from "../common/utils/request-context.js";
 import type { AuthenticatedUser, OrganizationContextInfo } from "../common/types/authenticated-request.js";
 import { AnalyticsService, resolveRange } from "./analytics.service.js";
 
-/** Analytics endpoints: GSC series/tables/comparison, GA4 overview, anomaly detection, notifications. */
+/** Analytics endpoints: GSC series/tables/comparison, GA4 overview, anomaly detection. (Notifications live in NotificationsModule since Phase 8.) */
 @ApiTags("analytics")
 @ApiBearerAuth()
 @UseGuards(OrganizationGuard, RbacGuard)
@@ -151,29 +151,5 @@ export class AnalyticsController {
   ) {
     const ctx = requireContext(organization, user);
     return this.analytics.listAnomalies(ctx.organization.id, ctx.user.userId, id);
-  }
-
-  @Get("notifications")
-  @RequirePermissions("analytics:read")
-  @ApiOperation({ summary: "Caller's notifications (personal + org broadcasts)" })
-  listNotifications(
-    @CurrentOrganization() organization: OrganizationContextInfo | undefined,
-    @CurrentUser() user: AuthenticatedUser | undefined,
-    @Query(zodPipe(paginationSchema)) query: PaginationInput,
-  ) {
-    const ctx = requireContext(organization, user);
-    return this.analytics.listNotifications(ctx.organization.id, ctx.user.userId, query);
-  }
-
-  @Patch("notifications/:id/read")
-  @RequirePermissions("analytics:read")
-  @ApiOperation({ summary: "Mark a notification as read" })
-  markRead(
-    @CurrentOrganization() organization: OrganizationContextInfo | undefined,
-    @CurrentUser() user: AuthenticatedUser | undefined,
-    @Param("id") id: string,
-  ) {
-    const ctx = requireContext(organization, user);
-    return this.analytics.markNotificationRead(ctx.organization.id, ctx.user.userId, id);
   }
 }
