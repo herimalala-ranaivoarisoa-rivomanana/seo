@@ -604,6 +604,22 @@ export interface IntegrationStatusView {
   lastError: string | null;
   config: Record<string, unknown>;
   healthDetail?: string;
+  supportedProjectTypes?: string[];
+  recommendedProjectTypes?: string[];
+  guidanceNote?: string;
+}
+
+export interface IntegrationGuidance {
+  type: string;
+  supportedProjectTypes: string[];
+  recommendedProjectTypes: string[];
+  guidanceNote: string;
+  status: "available" | "planned" | "builtin";
+  activeByDefault?: boolean;
+}
+
+export function fetchIntegrationsGuidance(): Promise<IntegrationGuidance[]> {
+  return apiGet<IntegrationGuidance[]>("/integrations/guidance");
 }
 
 export interface CatalogItemRecord {

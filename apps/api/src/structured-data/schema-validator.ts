@@ -33,7 +33,10 @@ interface SchemaRule {
 /** Required/recommended properties per supported Schema.org type (SPEC Module 2). */
 export const SCHEMA_RULES: Record<string, SchemaRule> = {
   Organization: { required: ["name"], recommended: ["url", "logo", "sameAs"] },
-  LocalBusiness: { required: ["name"], recommended: ["address", "telephone", "url", "priceRange"] },
+  LocalBusiness: {
+    required: ["name"],
+    recommended: ["address", "telephone", "openingHours", "geo", "url", "priceRange"],
+  },
   Product: { required: ["name"], recommended: ["image", "description", "offers", "aggregateRating"] },
   Offer: { required: ["price", "priceCurrency"], recommended: ["availability", "url"] },
   Review: { required: ["author", "reviewBody"], recommended: ["reviewRating", "datePublished"] },
@@ -47,8 +50,24 @@ export const SCHEMA_RULES: Record<string, SchemaRule> = {
   WebPage: { required: ["name"], recommended: ["description"] },
 };
 
+/**
+ * Properties prioritized for LOCAL projects by the Technical Audit
+ * (address/telephone/openingHours/geo/name) — see local-business.rules.
+ */
+export const LOCAL_BUSINESS_PRIORITY_PROPS = ["name", "address", "telephone", "openingHours", "geo"] as const;
+
+/** True when a raw Schema.org `@type` value denotes a LocalBusiness (incl. subtypes). */
+export function isLocalBusinessSchemaType(rawType: unknown): boolean {
+  const values = Array.isArray(rawType) ? rawType : [rawType];
+  return values.some(
+    (v) => typeof v === "string" && (v === "LocalBusiness" || LOCAL_BUSINESS_SUBTYPES.has(v.split(/[\s/]+/).filter(Boolean).pop() ?? "")),
+  );
+}
+
 /** LocalBusiness subtypes accepted as LocalBusiness for rule purposes. */
 const LOCAL_BUSINESS_SUBTYPES = new Set([
+  "Bakery",
+  "FoodEstablishment",
   "Restaurant",
   "Store",
   "ProfessionalService",

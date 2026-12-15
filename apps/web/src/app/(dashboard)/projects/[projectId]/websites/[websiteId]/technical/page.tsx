@@ -11,6 +11,7 @@ import {
   cancelCrawl,
   fetchCrawlSessions,
   fetchLatestAudit,
+  fetchProject,
   fetchPerformance,
   fetchSeoIssues,
   pauseCrawl,
@@ -135,6 +136,8 @@ export default function TechnicalSeoPage({ params }: { params: Promise<{ project
     },
   });
   const auditQuery = useQuery({ queryKey: ["latest-audit", websiteId], queryFn: () => fetchLatestAudit(websiteId) });
+  const projectQuery = useQuery({ queryKey: ["project", projectId], queryFn: () => fetchProject(projectId) });
+  const isLocalProject = projectQuery.data?.type === "LOCAL";
   const performanceQuery = useQuery({ queryKey: ["performance", websiteId], queryFn: () => fetchPerformance(websiteId) });
   const issuesQuery = useQuery({ queryKey: ["seo-issues-top", websiteId], queryFn: () => fetchSeoIssues(websiteId) });
 
@@ -220,6 +223,23 @@ export default function TechnicalSeoPage({ params }: { params: Promise<{ project
         <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
           {banner}
         </p>
+      ) : null}
+
+      {isLocalProject ? (
+        <div role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          <h2 className="mb-1 font-medium">LOCAL project — LocalBusiness checks prioritized</h2>
+          <p>
+            Because this project is type <strong>LOCAL</strong>, the technical audit automatically prioritizes{" "}
+            <strong>LocalBusiness</strong> structured data. Missing LocalBusiness schema is reported as{" "}
+            <span className="font-mono text-xs">LOCAL_BUSINESS_SCHEMA_MISSING</span> (HIGH), and incomplete schemas as{" "}
+            <span className="font-mono text-xs">LOCAL_BUSINESS_SCHEMA_INCOMPLETE</span> listing the missing priority
+            properties: <strong>name, address, telephone, openingHours, geo</strong>. Review them in the{" "}
+            <Link href={`/projects/${projectId}/websites/${websiteId}/structured-data`} className="font-medium underline">
+              Structured Data Inspector
+            </Link>
+            .
+          </p>
+        </div>
       ) : null}
 
       {/* Crawl control panel */}

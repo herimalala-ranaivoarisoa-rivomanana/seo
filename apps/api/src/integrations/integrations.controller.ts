@@ -59,6 +59,18 @@ export class IntegrationsController {
     return this.integrations.list(ctx.organization.id, ctx.user.userId);
   }
 
+  @Get("integrations/guidance")
+  @RequirePermissions("integration:read")
+  @ApiOperation({ summary: "Project-type guidance per integration kind (WordPress/Shopify/GSC/GA4/built-in crawler)" })
+  guidance(
+    @CurrentOrganization() organization: OrganizationContextInfo | undefined,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+  ) {
+    const ctx = requireContext(organization, user);
+    void ctx;
+    return this.integrations.getGuidance();
+  }
+
   @Get("integrations/shopify/authorize-url")
   @RequirePermissions("integration:create")
   @ApiOperation({ summary: "Shopify OAuth authorize URL (explicit unconfigured state when app credentials are absent)" })

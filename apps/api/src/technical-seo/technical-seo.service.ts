@@ -17,6 +17,8 @@ import {
   type AuditPageInput,
 } from "./audit-rules.js";
 import { PageSpeedService } from "./pagespeed.service.js";
+import { evaluateLocalBusinessChecks } from "./local-business.rules.js";
+import { isLocalBusinessSchemaType } from "../structured-data/schema-validator.js";
 
 const MAX_PAGES = 5_000;
 
@@ -189,6 +191,36 @@ export class TechnicalSeoService {
       sitemapErrors: sessionStats.sitemap?.errors ?? [],
     });
 
+    // LOCAL projects: prioritize LocalBusiness schema checks in the audit.
+    const projectType = await this.prisma.withOrganization(organizationId, actorId, async () =>
+      this.prisma.tenant.project.findFirst({ where: { id: website.projectId }, select: { type: true } }),
+    ).then((p) => p?.type ?? "");
+    if (projectType === "LOCAL") {
+      const analyses = await this.prisma.withOrganization(organizationId, actorId, async () =>
+        this.prisma.tenant.structuredDataAnalysis.findMany({
+          where: { websiteId },
+          select: { schemas: true },
+          take: 5_000,
+        }),
+      );
+      const localBusinessSchemas: Array<Record<string, unknown>> = [];
+      const visit = (value: unknown): void => {
+        if (Array.isArray(value)) {
+          for (const item of value) visit(item);
+          return;
+        }
+        if (value !== null && typeof value === "object") {
+          const record = value as Record<string, unknown>;
+          if (isLocalBusinessSchemaType(record["@type"])) localBusinessSchemas.push(record);
+          for (const nested of Object.values(record)) visit(nested);
+        }
+      };
+      for (const analysis of analyses) visit(analysis.schemas);
+      websiteDrafts.push(
+        ...evaluateLocalBusinessChecks({ projectType, localBusinessSchemas }),
+      );
+    }
+
     const performance =
       input.includePerformance === false
         ? null
@@ -249,14 +281,23 @@ export class TechnicalSeoService {
         });
         issuesCreated = created.count;
       }
-      const audit = await this.prisma.tenant.seoAudit.create({
-        data: {
+      // One audit snapshot per crawl session (unique crawlSessionId):
+      // re-runs refresh the snapshot instead of failing on the constraint.
+      const audit = await this.prisma.tenant.seoAudit.upsert({
+        where: { crawlSessionId: latestSession.id },
+        create: {
           organizationId,
           websiteId,
           crawlSessionId: latestSession.id,
           score: overall,
           breakdown,
           issueCounts,
+        },
+        update: {
+          score: overall,
+          breakdown,
+          issueCounts,
+          completedAt: new Date(),
         },
       });
       return { audit, issuesCreated };

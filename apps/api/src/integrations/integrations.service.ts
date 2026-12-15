@@ -29,6 +29,75 @@ import { IntegrationsQueueService } from "./integrations-queue.service.js";
 
 const SYNC_SCOPES = ["read_products", "write_products", "read_content", "write_content", "read_pages", "write_pages", "read_online_store_pages"];
 
+export const ALL_PROJECT_TYPES = ["ECOMMERCE", "SAAS", "CONTENT", "LOCAL"] as const;
+
+export interface IntegrationTypeGuidance {
+  type: string;
+  supportedProjectTypes: string[];
+  recommendedProjectTypes: string[];
+  guidanceNote: string;
+  status: "available" | "planned" | "builtin";
+  activeByDefault?: boolean;
+}
+
+/**
+ * Project-type harmonization (post-Phase 5):
+ * WordPress is recommended for CONTENT/LOCAL/SAAS blogs, Shopify for
+ * ECOMMERCE, GSC/GA4 are universal (OAuth wiring lands in Phase 6), and
+ * the built-in crawler is active by default for every project type.
+ */
+export const INTEGRATION_GUIDANCE: IntegrationTypeGuidance[] = [
+  {
+    type: "WORDPRESS",
+    supportedProjectTypes: ["CONTENT", "LOCAL", "SAAS"],
+    recommendedProjectTypes: ["CONTENT", "LOCAL", "SAAS"],
+    guidanceNote: "Recommended for CONTENT, LOCAL, and SAAS blogs (posts/pages import + approved metadata updates).",
+    status: "available",
+  },
+  {
+    type: "SHOPIFY",
+    supportedProjectTypes: ["ECOMMERCE"],
+    recommendedProjectTypes: ["ECOMMERCE"],
+    guidanceNote: "Recommended for ECOMMERCE stores (products/collections/pages import + approved metadata updates).",
+    status: "available",
+  },
+  {
+    type: "GSC",
+    supportedProjectTypes: [...ALL_PROJECT_TYPES],
+    recommendedProjectTypes: [...ALL_PROJECT_TYPES],
+    guidanceNote: "Universal across all project types — OAuth wiring arrives in Phase 6 (SEO Data Engineering).",
+    status: "planned",
+  },
+  {
+    type: "GA4",
+    supportedProjectTypes: [...ALL_PROJECT_TYPES],
+    recommendedProjectTypes: [...ALL_PROJECT_TYPES],
+    guidanceNote: "Universal across all project types — OAuth wiring arrives in Phase 6 (SEO Data Engineering).",
+    status: "planned",
+  },
+  {
+    type: "CRAWLER",
+    supportedProjectTypes: [...ALL_PROJECT_TYPES],
+    recommendedProjectTypes: [...ALL_PROJECT_TYPES],
+    guidanceNote:
+      "Built-in Web Crawler — active by default for every project type without a CMS connection. LOCAL businesses and custom CONTENT sites without WordPress/Shopify are analyzed directly via the crawler (and GSC from Phase 6).",
+    status: "builtin",
+    activeByDefault: true,
+  },
+];
+
+function guidanceForType(type: string): IntegrationTypeGuidance {
+  return (
+    INTEGRATION_GUIDANCE.find((g) => g.type === type) ?? {
+      type,
+      supportedProjectTypes: [...ALL_PROJECT_TYPES],
+      recommendedProjectTypes: [],
+      guidanceNote: "Universal — available for all project types.",
+      status: "available" as const,
+    }
+  );
+}
+
 /**
  * CMS integrations (Module 3, ADR-009):
  * - Credentials encrypted at rest (AES-256-GCM via @seo/crypto); plaintext
@@ -100,6 +169,7 @@ export class IntegrationsService {
   }) {
     const hasCredential = integration.credentials.length > 0;
     const state = this.connectionState(integration.status, hasCredential);
+    const guidance = guidanceForType(integration.type);
     return {
       id: integration.id,
       type: integration.type,
@@ -118,6 +188,9 @@ export class IntegrationsService {
       lastSyncAt: integration.lastSyncAt,
       lastError: integration.lastError,
       config: sanitizeConfig(integration.config),
+      supportedProjectTypes: guidance.supportedProjectTypes,
+      recommendedProjectTypes: guidance.recommendedProjectTypes,
+      guidanceNote: guidance.guidanceNote,
     };
   }
 
@@ -157,6 +230,11 @@ export class IntegrationsService {
   }
 
   // ── listing / status ──────────────────────────────────────────────────────
+
+  /** Static project-type guidance catalog (mirrors the /integrations UI grouping). */
+  getGuidance() {
+    return INTEGRATION_GUIDANCE;
+  }
 
   async list(organizationId: string, actorId: string) {
     const integrations = await this.prisma.withOrganization(organizationId, actorId, async () =>

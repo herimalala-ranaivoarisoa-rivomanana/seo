@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { analyzeStructuredData, fetchStructuredData } from "@/lib/api";
+import { analyzeStructuredData, fetchProject, fetchStructuredData } from "@/lib/api";
 
 /**
  * Structured Data inspector (Module 2): per-page Schema.org validation of
@@ -19,6 +19,8 @@ export default function StructuredDataPage({ params }: { params: Promise<{ proje
   const [banner, setBanner] = useState<string | null>(null);
 
   const dataQuery = useQuery({ queryKey: ["structured-data", websiteId], queryFn: () => fetchStructuredData(websiteId) });
+  const projectQuery = useQuery({ queryKey: ["project", projectId], queryFn: () => fetchProject(projectId) });
+  const isLocalProject = projectQuery.data?.type === "LOCAL";
 
   const analyzeMutation = useMutation({
     mutationFn: () => analyzeStructuredData(websiteId),
@@ -61,6 +63,14 @@ export default function StructuredDataPage({ params }: { params: Promise<{ proje
       {banner ? (
         <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
           {banner}
+        </p>
+      ) : null}
+
+      {isLocalProject ? (
+        <p role="note" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          <strong>LOCAL project:</strong> LocalBusiness validations below are prioritized — the technical audit
+          reports missing <span className="font-mono text-xs">name / address / telephone / openingHours / geo</span>{" "}
+          as LOCAL_BUSINESS issues. Keep this schema in sync with your Google Business Profile.
         </p>
       ) : null}
 
@@ -137,6 +147,9 @@ export default function StructuredDataPage({ params }: { params: Promise<{ proje
                               <Badge variant="destructive">Invalid</Badge>
                             )}
                             {validation.eligibleRichResult ? <Badge variant="default">Rich-result eligible</Badge> : null}
+                            {isLocalProject && validation.type === "LocalBusiness" ? (
+                              <Badge variant="warning">Prioritized for LOCAL</Badge>
+                            ) : null}
                           </div>
                           {validation.errors.length > 0 ? (
                             <p className="text-destructive">{validation.errors.join("; ")}</p>

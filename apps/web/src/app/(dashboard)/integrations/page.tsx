@@ -14,6 +14,7 @@ import {
   createMetadataChange,
   fetchCatalog,
   fetchIntegrations,
+  fetchIntegrationsGuidance,
   fetchMetadataChanges,
   fetchProjects,
   fetchSeoIssues,
@@ -23,9 +24,36 @@ import {
   rejectMetadataChange,
   syncIntegration,
   type CatalogItemRecord,
+  type IntegrationGuidance,
   type IntegrationStatusView,
   type SeoIssueRecord,
 } from "@/lib/api";
+
+const PROJECT_TYPE_OPTIONS = [
+  { value: "ALL", label: "All project types" },
+  { value: "ECOMMERCE", label: "E-commerce" },
+  { value: "SAAS", label: "SaaS" },
+  { value: "CONTENT", label: "Content" },
+  { value: "LOCAL", label: "Local" },
+] as const;
+
+const GUIDANCE_TITLES: Record<string, string> = {
+  WORDPRESS: "WordPress",
+  SHOPIFY: "Shopify",
+  GSC: "Google Search Console",
+  GA4: "Google Analytics 4",
+  CRAWLER: "Built-in Web Crawler",
+};
+
+/** Client-side fallback guidance when the API field is absent (older rows). */
+function supportedTypesFor(integration: IntegrationStatusView): string[] {
+  if (integration.supportedProjectTypes && integration.supportedProjectTypes.length > 0) {
+    return integration.supportedProjectTypes;
+  }
+  if (integration.type === "SHOPIFY") return ["ECOMMERCE"];
+  if (integration.type === "WORDPRESS") return ["CONTENT", "LOCAL", "SAAS"];
+  return ["ECOMMERCE", "SAAS", "CONTENT", "LOCAL"];
+}
 
 function stateBadge(integration: IntegrationStatusView) {
   if (!integration.configured) return <Badge variant="outline">Unconfigured · Demo</Badge>;
@@ -45,6 +73,7 @@ export default function IntegrationsPage() {
   const queryClient = useQueryClient();
   const [banner, setBanner] = useState<string | null>(null);
   const [selectedIntegrationId, setSelectedIntegrationId] = useState<string | null>(null);
+  const [projectTypeFilter, setProjectTypeFilter] = useState<string>("ALL");
 
   // Shopify OAuth callback: ?shop=...&code=... lands back here after consent.
   useEffect(() => {
@@ -68,6 +97,7 @@ export default function IntegrationsPage() {
   }, []);
 
   const integrationsQuery = useQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
+  const guidanceQuery = useQuery({ queryKey: ["integrations-guidance"], queryFn: fetchIntegrationsGuidance });
   const projectsQuery = useQuery({ queryKey: ["projects"], queryFn: fetchProjects });
 
   // WordPress form state
@@ -266,6 +296,65 @@ export default function IntegrationsPage() {
         </p>
       ) : null}
 
+      {/* Project-type harmonization: callout + guidance cards + filter */}
+      <p role="note" className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-100">
+        <strong>LOCAL businesses and custom/headless CONTENT sites</strong> without WordPress or Shopify don’t need a
+        CMS connection: they are analyzed directly via the <strong>Built-in Web Crawler</strong>, the{" "}
+        <strong>Structured Data Analyzer</strong> (including prioritized LocalBusiness checks for LOCAL projects), and{" "}
+        <strong>Google Search Console</strong> once its OAuth connector lands in Phase 6.
+      </p>
+
+      <div className="rounded-lg border bg-card p-4 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-medium">Which integration for which project type?</h2>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Filter by project type</span>
+            <select
+              aria-label="Filter integrations by project type"
+              className={inputClasses}
+              value={projectTypeFilter}
+              onChange={(e) => setProjectTypeFilter(e.target.value)}
+            >
+              {PROJECT_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {guidanceQuery.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading guidance…</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {(guidanceQuery.data ?? [])
+              .filter((entry: IntegrationGuidance) => projectTypeFilter === "ALL" || entry.supportedProjectTypes.includes(projectTypeFilter))
+              .map((entry: IntegrationGuidance) => (
+                <article key={entry.type} className="rounded-md border p-3 text-sm">
+                  <div className="mb-1 flex flex-wrap items-center gap-1">
+                    <h3 className="font-medium">{GUIDANCE_TITLES[entry.type] ?? entry.type}</h3>
+                  </div>
+                  <div className="mb-2 flex flex-wrap gap-1">
+                    {entry.supportedProjectTypes.length >= 4 ? (
+                      <Badge variant="default">ALL TYPES</Badge>
+                    ) : (
+                      entry.supportedProjectTypes.map((t) => (
+                        <Badge key={t} variant={entry.recommendedProjectTypes.includes(t) ? "default" : "outline"}>{t}</Badge>
+                      ))
+                    )}
+                    {entry.status === "builtin" ? <Badge variant="success">ACTIVE BY DEFAULT</Badge> : null}
+                    {entry.status === "planned" ? <Badge variant="warning">Phase 6 OAuth</Badge> : null}
+                    {entry.type === "WORDPRESS" ? <Badge variant="secondary">Blog</Badge> : null}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{entry.guidanceNote}</p>
+                </article>
+              ))}
+          </div>
+        )}
+        {guidanceQuery.data &&
+        (guidanceQuery.data ?? []).filter((e: IntegrationGuidance) => projectTypeFilter === "ALL" || e.supportedProjectTypes.includes(projectTypeFilter)).length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing matches this project-type filter.</p>
+        ) : null}
+      </div>
+
       {/* Connection status list */}
       <div className="rounded-lg border bg-card p-4 shadow-sm">
         <h2 className="mb-2 font-medium">Connections</h2>
@@ -275,7 +364,12 @@ export default function IntegrationsPage() {
           <p className="text-sm text-muted-foreground">No integrations configured.</p>
         ) : (
           <ul className="divide-y text-sm">
-            {integrations.map((integration) => (
+            {integrations
+              .filter(
+                (integration) =>
+                  projectTypeFilter === "ALL" || supportedTypesFor(integration).includes(projectTypeFilter),
+              )
+              .map((integration) => (
               <li key={integration.id} className="flex flex-wrap items-center gap-2 py-2">
                 <button
                   type="button"
@@ -285,6 +379,15 @@ export default function IntegrationsPage() {
                   {integration.name}
                 </button>
                 <Badge variant="secondary">{integration.type}</Badge>
+                {supportedTypesFor(integration).length >= 4 ? (
+                  <Badge>ALL TYPES</Badge>
+                ) : (
+                  supportedTypesFor(integration).map((t) => (
+                    <Badge key={t} variant={integration.recommendedProjectTypes?.includes(t) ? "default" : "outline"}>
+                      {t}
+                    </Badge>
+                  ))
+                )}
                 {stateBadge(integration)}
                 <span className="text-xs text-muted-foreground">
                   {integration.lastSyncAt ? `Last sync ${new Date(integration.lastSyncAt).toLocaleString()}` : "Never synced"}
@@ -299,6 +402,13 @@ export default function IntegrationsPage() {
             ))}
           </ul>
         )}
+        {projectTypeFilter !== "ALL" &&
+        integrations.filter((i) => supportedTypesFor(i).includes(projectTypeFilter)).length === 0 &&
+        integrations.length > 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            No connections support {projectTypeFilter} projects — the Built-in Web Crawler still covers you by default.
+          </p>
+        ) : null}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
