@@ -20,6 +20,8 @@ Container_Boundary(backend_b, "Backend — apps/api (NestJS 12 ESM)") {
     Container(ai_geo_module, "AEO + AI Visibility + Entities", "NestJS, @seo/ai-search", "Readiness heuristics, grounded GEO checks, entity registry/graph")
     Container(analytics_module, "Analytics + Anomaly Detection", "NestJS, @seo/google-adapters", "GSC/GA4 read models, period comparison, rolling Z-score alerts + notifications")
     Container(reports_module, "Reports Engine", "NestJS, pdfkit/exceljs, MinIO S3", "PDF/CSV/XLSX generation, scheduled repeatable jobs, presigned downloads")
+    Container(agents_module, "Agents + LLM Router", "NestJS, @seo/llm, @seo/mcp", "7-agent catalog, model routing (encrypted providers), execution trigger/trace")
+    Container(workflows_module, "Workflows + HITL", "NestJS, DAG templates", "5 core workflows, execution history, human approval gate (diffs, rollback)")
 }
 
 Container_Boundary(workers_b, "Worker — apps/worker (single BullMQ application)") {
@@ -48,5 +50,8 @@ Rel(ai_geo_module, worker, "BullMQ ai-visibility queue", "ai-visibility:check jo
 Rel(analytics_module, worker, "BullMQ sync queue", "sync:gsc / sync:ga4 incremental jobs")
 Rel(reports_module, minio, "S3 PutObject + presigned GET", "report files in MinIO")
 Rel(reports_module, analytics_module, "DI (read models)", "report data aggregation")
+    Rel(agents_module, worker, "BullMQ agent queue", "agent:execute jobs")
+    Rel(workflows_module, worker, "BullMQ workflow queue", "workflow:execute/resume/rollback jobs")
+    Rel(workflows_module, agents_module, "DI (DAG AGENT nodes)", "agent executions inside workflows")
 Rel(integrations_module, shopify, "HTTPS + encrypted token", "Catalog import + approved metadata writes only")
 Rel(integrations_module, wp, "HTTPS REST + App Password", "Catalog import + approved metadata writes only")
