@@ -3,6 +3,7 @@ import { Redis } from "ioredis";
 import type { Logger } from "pino";
 import { QUEUE_NAMES, type QueueName } from "@seo/types";
 import { CrawlerService } from "./crawler/crawler.service.js";
+import { CmsSyncService } from "./sync/cms-sync.service.js";
 import { parseBaseJob } from "./job.js";
 
 /**
@@ -66,16 +67,21 @@ export function createWorkers(
   makeConnection: RedisConnectionFactory,
   logger: Logger,
   crawler: CrawlerService = new CrawlerService(logger.child({ queue: "crawl" })),
+  cmsSync: CmsSyncService = new CmsSyncService(logger.child({ queue: "sync" })),
 ): Worker[] {
   const workers: Worker[] = [];
   for (const name of WORKER_QUEUES) {
     const worker = new Worker(
       name,
       (job) => {
-        // Module 2: the crawl queue runs real BFS crawl sessions; every other
-        // queue (and unknown crawl job names) uses the foundation processor.
+        // Module 2: the crawl queue runs real BFS crawl sessions.
+        // Module 3: the sync queue runs real CMS imports (Shopify/WordPress).
+        // Every other queue (and unknown job names) uses the foundation processor.
         if (name === "crawl" && job.name === "crawl:session") {
           return crawler.runSession(job.data);
+        }
+        if (name === "sync" && (job.name === "sync:shopify" || job.name === "sync:wordpress")) {
+          return cmsSync.runSync(job.data);
         }
         return processFoundationJob(job, logger);
       },

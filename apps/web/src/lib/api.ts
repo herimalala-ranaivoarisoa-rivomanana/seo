@@ -586,3 +586,346 @@ export function fetchStructuredData(websiteId: string): Promise<StructuredDataRe
 export function analyzeStructuredData(websiteId: string): Promise<{ analyzedPages: number }> {
   return apiPost(`/websites/${websiteId}/structured-data/analyze`, {});
 }
+
+// ============================================================================
+// Phase 4 — Module 3: Integrations, E-commerce, SaaS, Content, Competitors, Backlinks
+// ============================================================================
+
+export interface IntegrationStatusView {
+  id: string;
+  type: string;
+  name: string;
+  status: string;
+  configured: boolean;
+  connectionState: string;
+  demo: boolean;
+  message: string;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  config: Record<string, unknown>;
+  healthDetail?: string;
+}
+
+export interface CatalogItemRecord {
+  id: string;
+  integrationId: string;
+  kind: string;
+  externalId: string;
+  title: string;
+  url: string | null;
+  handle: string | null;
+  description: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  price: number | null;
+  currency: string | null;
+  available: boolean;
+  imageUrl: string | null;
+  imageAlt: string | null;
+}
+
+export interface MetadataChangeRecord {
+  id: string;
+  integrationId: string;
+  catalogItemId: string | null;
+  targetType: string;
+  externalId: string;
+  url: string | null;
+  beforeState: { title?: string; description?: string };
+  afterState: { title?: string; description?: string };
+  status: string;
+  requestedBy: string;
+  approvedBy: string | null;
+  decisionNote: string | null;
+  error: string | null;
+  appliedAt: string | null;
+  createdAt: string;
+  catalogItem?: { id: string; title: string; kind: string; url: string | null } | null;
+}
+
+export interface EcommerceOverview {
+  websiteId: string;
+  totalPages: number;
+  classified: boolean;
+  byType: Record<string, number>;
+}
+
+export interface SaasOverview {
+  websiteId: string;
+  projectId: string;
+  totalPages: number;
+  byType: Record<string, number>;
+  gaps: Array<{ type: string; severity: string; explanation: string }>;
+}
+
+export interface IntentMapEntry {
+  keywordId: string;
+  term: string;
+  intent: SearchIntentValue;
+  targetPageId: string | null;
+  targetUrl: string | null;
+  pageType: string | null;
+  role: string | null;
+  conversionGoal: string;
+  mismatch: boolean;
+  mismatchReason: string | null;
+}
+
+export interface IntentMapResponse {
+  projectId: string;
+  entries: IntentMapEntry[];
+  cannibalization: Array<{ kind: string; pageId: string | null; intent: string | null; terms: string[]; description: string }>;
+  summary: { totalMappings: number; mismatches: number; unmapped: number; cannibalizationGroups: number };
+}
+
+export interface CompetitorRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  domain: string;
+  type: string;
+  _count?: { backlinks: number; keywordGaps: number };
+}
+
+export interface BacklinkOverview {
+  projectId: string;
+  dataSource: string;
+  note: string;
+  totalBacklinks: number;
+  referringDomains: number;
+  lostBacklinks: number;
+  activeBacklinks: number;
+  averageDomainAuthority: number | null;
+  byLinkType: Record<string, number>;
+  topAnchors: Array<{ anchor: string; count: number; share: number }>;
+}
+
+export interface BacklinkRecord {
+  id: string;
+  sourceUrl: string;
+  targetUrl: string;
+  anchorText: string | null;
+  linkType: string;
+  domainAuthority: number | null;
+  status: string;
+  firstSeen: string;
+  lastSeen: string;
+  lostAt: string | null;
+}
+
+export interface ContentClusterRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string | null;
+  pillarPageId: string | null;
+  targetKeywordId: string | null;
+  groupId: string | null;
+  pillarPage?: { id: string; url: string; title: string | null } | null;
+  targetKeyword?: { id: string; term: string; intent: string } | null;
+  group?: { id: string; name: string } | null;
+  _count?: { briefs: number };
+}
+
+export interface ContentBriefRecord {
+  id: string;
+  projectId: string;
+  title: string;
+  searchIntent: string;
+  targetWordCount: number | null;
+  outline: string[];
+  internalLinks: unknown;
+  status: string;
+  dueDate: string | null;
+  publishedUrl: string | null;
+  keyword?: { id: string; term: string; intent: string } | null;
+  cluster?: { id: string; name: string } | null;
+}
+
+export function fetchIntegrations(): Promise<IntegrationStatusView[]> {
+  return apiGet<IntegrationStatusView[]>("/integrations");
+}
+
+export function connectShopify(body: {
+  shopDomain: string;
+  accessToken: string;
+  name?: string;
+  projectId?: string;
+  websiteId?: string;
+}): Promise<IntegrationStatusView> {
+  return apiPost<IntegrationStatusView>("/integrations/shopify/connect", body);
+}
+
+export function connectWordpress(body: {
+  siteUrl: string;
+  username: string;
+  applicationPassword: string;
+  name?: string;
+  projectId?: string;
+  websiteId?: string;
+}): Promise<IntegrationStatusView> {
+  return apiPost<IntegrationStatusView>("/integrations/wordpress/connect", body);
+}
+
+export function fetchShopifyAuthorizeUrl(shop: string, redirectUri: string): Promise<{ configured: boolean; url: string | null; message: string }> {
+  return apiGet(`/integrations/shopify/authorize-url?shop=${encodeURIComponent(shop)}&redirectUri=${encodeURIComponent(redirectUri)}`);
+}
+
+export function syncIntegration(integrationId: string): Promise<{ jobId: string; status: string }> {
+  return apiPost(`/integrations/${integrationId}/sync`, {});
+}
+
+export function fetchCatalog(integrationId: string): Promise<CursorPage<CatalogItemRecord>> {
+  return apiGet<CursorPage<CatalogItemRecord>>(`/integrations/${integrationId}/catalog?limit=100`);
+}
+
+export function createMetadataChange(
+  integrationId: string,
+  body: { catalogItemId: string; title?: string; description?: string },
+): Promise<MetadataChangeRecord> {
+  return apiPost<MetadataChangeRecord>(`/integrations/${integrationId}/metadata-changes`, body);
+}
+
+export function fetchMetadataChanges(integrationId: string): Promise<CursorPage<MetadataChangeRecord>> {
+  return apiGet<CursorPage<MetadataChangeRecord>>(`/integrations/${integrationId}/metadata-changes?limit=50`);
+}
+
+export function approveMetadataChange(changeId: string): Promise<MetadataChangeRecord> {
+  return apiPost<MetadataChangeRecord>(`/metadata-changes/${changeId}/approve`, {});
+}
+
+export function rejectMetadataChange(changeId: string): Promise<MetadataChangeRecord> {
+  return apiPost<MetadataChangeRecord>(`/metadata-changes/${changeId}/reject`, {});
+}
+
+export function runEcommerceAudit(websiteId: string): Promise<{ issuesCreated: number; pagesByType: Record<string, number> }> {
+  return apiPost(`/websites/${websiteId}/ecommerce/audit`, {});
+}
+
+export function fetchEcommerceOverview(websiteId: string): Promise<EcommerceOverview> {
+  return apiGet<EcommerceOverview>(`/websites/${websiteId}/ecommerce/overview`);
+}
+
+export function optimizeCatalogItemPreview(itemId: string): Promise<{ issues: SeoIssueRecord[]; recommendation: unknown }> {
+  return apiGet(`/integrations/catalog/${itemId}/optimizer`);
+}
+
+export function analyzeCatalogItem(itemId: string): Promise<{ issues: SeoIssueRecord[]; recommendation: unknown }> {
+  return apiPost(`/integrations/catalog/${itemId}/analyze`, {});
+}
+
+export function fetchSaasOverview(websiteId: string): Promise<SaasOverview> {
+  return apiGet<SaasOverview>(`/websites/${websiteId}/saas/overview`);
+}
+
+export function runSaasAudit(websiteId: string): Promise<{ issuesCreated: number; pagesByType: Record<string, number> }> {
+  return apiPost(`/websites/${websiteId}/saas/audit`, {});
+}
+
+export function fetchIntentMap(projectId: string): Promise<IntentMapResponse> {
+  return apiGet<IntentMapResponse>(`/projects/${projectId}/intent-map`);
+}
+
+export function fetchCompetitors(projectId: string): Promise<CompetitorRecord[]> {
+  return apiGet<CompetitorRecord[]>(`/projects/${projectId}/competitors`);
+}
+
+export function createCompetitor(
+  projectId: string,
+  body: { name: string; domain: string; type?: string },
+): Promise<CompetitorRecord> {
+  return apiPost<CompetitorRecord>(`/projects/${projectId}/competitors`, body);
+}
+
+export function removeCompetitor(competitorId: string): Promise<void> {
+  return apiDelete<void>(`/competitors/${competitorId}`);
+}
+
+export function crawlCompetitor(competitorId: string): Promise<CrawlSessionRecord> {
+  return apiPost<CrawlSessionRecord>(`/competitors/${competitorId}/crawl`, {});
+}
+
+export function fetchCompetitorCompare(projectId: string): Promise<{
+  comparisons: Array<{
+    competitor: { id: string; name: string; domain: string; type: string };
+    measured: {
+      structure: { own: { totalPages: number; byType: Record<string, number> }; competitor: { totalPages: number; byType: Record<string, number> } };
+      keywordGaps: Array<{ keyword: string; intent: string; gapType: string; competitorPosition: number | null; ourPosition: number | null }>;
+      positioningGaps: string[];
+    };
+    externalEstimates: null;
+    externalEstimatesNote: string;
+  }>;
+}> {
+  return apiGet(`/projects/${projectId}/competitors/compare`);
+}
+
+export function importBacklinks(
+  projectId: string,
+  body: { source: "csv" | "api"; rows: Array<{ sourceUrl: string; targetUrl: string; anchorText?: string; linkType?: string }> },
+): Promise<{ imported: number; updated: number; requested: number }> {
+  return apiPost(`/projects/${projectId}/backlinks/import`, body);
+}
+
+export function fetchBacklinkOverview(projectId: string): Promise<BacklinkOverview> {
+  return apiGet<BacklinkOverview>(`/projects/${projectId}/backlinks/overview`);
+}
+
+export function fetchBacklinks(projectId: string, status?: string): Promise<CursorPage<BacklinkRecord>> {
+  const params = new URLSearchParams({ limit: "100" });
+  if (status) params.set("status", status);
+  return apiGet<CursorPage<BacklinkRecord>>(`/projects/${projectId}/backlinks?${params.toString()}`);
+}
+
+export function detectLostBacklinks(projectId: string, liveSourceUrls: string[]): Promise<{ checked: number; markedLost: number; stillActive: number }> {
+  return apiPost(`/projects/${projectId}/backlinks/detect-lost`, { liveSourceUrls });
+}
+
+export function fetchContentClusters(projectId: string): Promise<ContentClusterRecord[]> {
+  return apiGet<ContentClusterRecord[]>(`/projects/${projectId}/content-clusters`);
+}
+
+export function createContentCluster(
+  projectId: string,
+  body: { name: string; description?: string; targetKeywordId?: string; groupId?: string },
+): Promise<ContentClusterRecord> {
+  return apiPost<ContentClusterRecord>(`/projects/${projectId}/content-clusters`, body);
+}
+
+export function fetchClusterAuthority(projectId: string): Promise<{
+  clusters: Array<{ clusterId: string; name: string; keywordCount: number; rankedKeywords: number; authorityScore: number | null; authorityNote: string; briefCount: number }>;
+}> {
+  return apiGet(`/projects/${projectId}/content-clusters/authority`);
+}
+
+export function generateContentBrief(
+  projectId: string,
+  body: { keywordId: string; clusterId?: string; dueDate?: string },
+): Promise<ContentBriefRecord> {
+  return apiPost<ContentBriefRecord>(`/projects/${projectId}/content-briefs/generate`, body);
+}
+
+export function fetchContentBriefs(projectId: string): Promise<CursorPage<ContentBriefRecord>> {
+  return apiGet<CursorPage<ContentBriefRecord>>(`/projects/${projectId}/content-briefs?limit=100`);
+}
+
+export function patchContentBrief(
+  briefId: string,
+  body: { status?: string; dueDate?: string | null; publishedUrl?: string | null },
+): Promise<ContentBriefRecord> {
+  return apiPatch<ContentBriefRecord>(`/content-briefs/${briefId}`, body);
+}
+
+export function fetchEditorialCalendar(projectId: string, month: string): Promise<{ byDate: Record<string, ContentBriefRecord[]>; total: number }> {
+  return apiGet(`/projects/${projectId}/editorial-calendar?month=${month}`);
+}
+
+export function fetchLinkSuggestions(websiteId: string): Promise<{
+  orphanCount: number;
+  suggestions: Array<{
+    orphanPage: { id: string; url: string; title: string | null };
+    suggestedFrom: Array<{ pageId: string; url: string; anchorSuggestion: string; reason: string }>;
+  }>;
+}> {
+  return apiGet(`/websites/${websiteId}/link-suggestions`);
+}

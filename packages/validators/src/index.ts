@@ -232,3 +232,163 @@ export const analyzeStructuredDataSchema = z
   })
   .strict();
 export type AnalyzeStructuredDataInput = z.infer<typeof analyzeStructuredDataSchema>;
+
+// ============================================================================
+// Phase 4 — Module 3: CMS Integrations, E-commerce/SaaS, Content, Competitors, Backlinks
+// ============================================================================
+
+export const integrationTypeSchema = z.enum(["GSC", "GA4", "SHOPIFY", "WORDPRESS", "PAGESPEED", "AHREFS", "SEMRUSH"]);
+
+const shopDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/, "shopDomain must be a *.myshopify.com domain");
+
+export const connectShopifySchema = z.object({
+  shopDomain: shopDomainSchema,
+  accessToken: z.string().trim().min(1).max(500),
+  /** Optional Admin API base override (self-hosted proxies / local test servers). */
+  apiBaseUrl: z.string().trim().url().max(2048).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  projectId: z.string().min(1).optional(),
+  websiteId: z.string().min(1).optional(),
+});
+export type ConnectShopifyInput = z.infer<typeof connectShopifySchema>;
+
+export const shopifyCallbackSchema = z.object({
+  shop: shopDomainSchema,
+  code: z.string().trim().min(1).max(500),
+  name: z.string().trim().min(1).max(120).optional(),
+  projectId: z.string().min(1).optional(),
+  websiteId: z.string().min(1).optional(),
+});
+export type ShopifyCallbackInput = z.infer<typeof shopifyCallbackSchema>;
+
+export const connectWordpressSchema = z.object({
+  siteUrl: z.string().trim().url().max(2048),
+  username: z.string().trim().min(1).max(100),
+  applicationPassword: z.string().min(1).max(500),
+  name: z.string().trim().min(1).max(120).optional(),
+  projectId: z.string().min(1).optional(),
+  websiteId: z.string().min(1).optional(),
+});
+export type ConnectWordpressInput = z.infer<typeof connectWordpressSchema>;
+
+export const createMetadataChangeSchema = z
+  .object({
+    catalogItemId: z.string().min(1),
+    title: z.string().trim().min(1).max(500).optional(),
+    description: z.string().trim().max(5_000).optional(),
+  })
+  .strict()
+  .refine((v) => v.title !== undefined || v.description !== undefined, {
+    message: "Provide a new title and/or description",
+  });
+export type CreateMetadataChangeInput = z.infer<typeof createMetadataChangeSchema>;
+
+export const competitorTypeSchema = z.enum(["DIRECT", "INDIRECT", "ASPIRATIONAL"]);
+
+export const createCompetitorSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  domain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/, "domain must be a valid host or URL"),
+  type: competitorTypeSchema.default("DIRECT"),
+});
+export type CreateCompetitorInput = z.infer<typeof createCompetitorSchema>;
+
+export const updateCompetitorSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    domain: createCompetitorSchema.shape.domain.optional(),
+    type: competitorTypeSchema.optional(),
+  })
+  .strict();
+export type UpdateCompetitorInput = z.infer<typeof updateCompetitorSchema>;
+
+export const backlinkImportRowSchema = z.object({
+  sourceUrl: z.string().trim().url().max(4096),
+  targetUrl: z.string().trim().url().max(4096),
+  anchorText: z.string().trim().max(1000).optional(),
+  linkType: z.enum(["DOFOLLOW", "NOFOLLOW", "UGC", "SPONSORED"]).optional(),
+  domainAuthority: z.number().int().min(0).max(100).optional(),
+  pageAuthority: z.number().int().min(0).max(100).optional(),
+  spamScore: z.number().int().min(0).max(100).optional(),
+  firstSeen: z.string().datetime().optional(),
+  lastSeen: z.string().datetime().optional(),
+});
+
+export const backlinkImportSchema = z.object({
+  competitorId: z.string().min(1).optional(),
+  source: z.enum(["csv", "api"]).default("csv"),
+  rows: z.array(backlinkImportRowSchema).min(1).max(5000),
+});
+export type BacklinkImportInput = z.infer<typeof backlinkImportSchema>;
+
+export const detectLostLinksSchema = z.object({
+  liveSourceUrls: z.array(z.string().trim().url()).max(10_000),
+});
+export type DetectLostLinksInput = z.infer<typeof detectLostLinksSchema>;
+
+export const createContentClusterSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(2000).optional(),
+  pillarPageId: z.string().min(1).optional(),
+  targetKeywordId: z.string().min(1).optional(),
+  groupId: z.string().min(1).optional(),
+});
+export type CreateContentClusterInput = z.infer<typeof createContentClusterSchema>;
+
+export const updateContentClusterSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    description: z.string().trim().max(2000).optional().nullable(),
+    pillarPageId: z.string().min(1).optional().nullable(),
+    targetKeywordId: z.string().min(1).optional().nullable(),
+    groupId: z.string().min(1).optional().nullable(),
+  })
+  .strict();
+export type UpdateContentClusterInput = z.infer<typeof updateContentClusterSchema>;
+
+export const contentBriefStatusSchema = z.enum(["IDEA", "RESEARCHING", "BRIEF_READY", "IN_PRODUCTION", "PUBLISHED"]);
+
+export const createContentBriefSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  keywordId: z.string().min(1).optional(),
+  clusterId: z.string().min(1).optional(),
+  searchIntent: searchIntentSchema.default("INFORMATIONAL"),
+  targetWordCount: z.number().int().min(50).max(20_000).optional(),
+  dueDate: z.string().date().optional(),
+  status: contentBriefStatusSchema.optional(),
+});
+export type CreateContentBriefInput = z.infer<typeof createContentBriefSchema>;
+
+export const updateContentBriefSchema = z
+  .object({
+    title: z.string().trim().min(1).max(300).optional(),
+    searchIntent: searchIntentSchema.optional(),
+    targetWordCount: z.number().int().min(50).max(20_000).optional().nullable(),
+    dueDate: z.string().date().optional().nullable(),
+    status: contentBriefStatusSchema.optional(),
+    publishedUrl: z.string().trim().url().max(4096).optional().nullable(),
+    outline: z.array(z.string().trim().min(1).max(300)).max(50).optional(),
+  })
+  .strict();
+export type UpdateContentBriefInput = z.infer<typeof updateContentBriefSchema>;
+
+export const generateBriefSchema = z.object({
+  keywordId: z.string().min(1),
+  clusterId: z.string().min(1).optional(),
+  dueDate: z.string().date().optional(),
+});
+export type GenerateBriefInput = z.infer<typeof generateBriefSchema>;
+
+export const rejectChangeSchema = z
+  .object({
+    decisionNote: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type RejectChangeInput = z.infer<typeof rejectChangeSchema>;

@@ -105,6 +105,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <Link href="/projects" className="rounded-md px-2 py-1 font-medium hover:bg-accent">
               Projects
             </Link>
+            <Link href="/integrations" className="rounded-md px-2 py-1 font-medium hover:bg-accent">
+              Integrations
+            </Link>
           </nav>
           <span className="ml-auto hidden text-sm text-muted-foreground sm:inline">{profile.email}</span>
           <Button variant="outline" size="sm" onClick={() => void handleLogout()}>

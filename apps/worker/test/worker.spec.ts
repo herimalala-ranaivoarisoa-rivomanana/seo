@@ -33,10 +33,14 @@ describeRedis("BullMQ Redis integration", () => {
   // BullMQ needs a dedicated connection per Queue/Worker/QueueEvents.
   const makeConnection = () =>
     new Redis(process.env.REDIS_URL as string, { maxRetriesPerRequest: null });
-  const queue = new Queue("crawl", { connection: makeConnection(), defaultJobOptions: DEFAULT_JOB_OPTIONS });
-  const queueEvents = new QueueEvents("crawl", { connection: makeConnection() });
+  // Isolated queue name per run: a developer's locally running
+  // apps/worker consumes the production "crawl" queue and must not steal
+  // this test's jobs (observed in practice during Phase 4 verification).
+  const testQueueName = `crawl-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const queue = new Queue(testQueueName, { connection: makeConnection(), defaultJobOptions: DEFAULT_JOB_OPTIONS });
+  const queueEvents = new QueueEvents(testQueueName, { connection: makeConnection() });
   const worker = new Worker(
-    "crawl",
+    testQueueName,
     async (job) => ({ echoed: parseBaseJob(job.data, "crawl") }),
     { connection: makeConnection() },
   );

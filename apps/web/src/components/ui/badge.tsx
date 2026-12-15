@@ -17,15 +17,18 @@ export function Badge({
   variant = "default",
   className,
   style,
+  title,
   children,
 }: {
   variant?: BadgeVariant;
   className?: string;
   style?: CSSProperties | undefined;
+  title?: string | undefined;
   children: ReactNode;
 }) {
   return (
     <span
+      title={title}
       style={style}
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",

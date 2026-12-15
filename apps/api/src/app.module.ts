@@ -10,9 +10,15 @@ import { ConfigModule } from "./config/config.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { IndexabilityModule } from "./indexability/indexability.module.js";
 import { KeywordResearchModule } from "./keywords/keyword-research.module.js";
+import { BacklinksModule } from "./backlinks/backlinks.module.js";
+import { CompetitorsModule } from "./competitors/competitors.module.js";
+import { ContentModule } from "./content/content.module.js";
 import { CrawlingModule } from "./crawling/crawling.module.js";
+import { EcommerceModule } from "./ecommerce/ecommerce.module.js";
+import { IntegrationsModule } from "./integrations/integrations.module.js";
 import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
+import { SaasModule } from "./saas/saas.module.js";
 import { StructuredDataModule } from "./structured-data/structured-data.module.js";
 import { TechnicalSeoModule } from "./technical-seo/technical-seo.module.js";
 import { ProjectsModule } from "./projects/projects.module.js";
@@ -42,6 +48,12 @@ import { WebsitesModule } from "./websites/websites.module.js";
     CrawlingModule,
     TechnicalSeoModule,
     StructuredDataModule,
+    IntegrationsModule,
+    EcommerceModule,
+    SaasModule,
+    CompetitorsModule,
+    BacklinksModule,
+    ContentModule,
   ],
   providers: [
     AppLoggerService,

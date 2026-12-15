@@ -1,0 +1,582 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input, inputClasses } from "@/components/ui/input";
+import {
+  analyzeCatalogItem,
+  apiPost,
+  approveMetadataChange,
+  connectShopify,
+  connectWordpress,
+  createMetadataChange,
+  fetchCatalog,
+  fetchIntegrations,
+  fetchMetadataChanges,
+  fetchProjects,
+  fetchSeoIssues,
+  fetchShopifyAuthorizeUrl,
+  fetchWebsites,
+  optimizeCatalogItemPreview,
+  rejectMetadataChange,
+  syncIntegration,
+  type CatalogItemRecord,
+  type IntegrationStatusView,
+  type SeoIssueRecord,
+} from "@/lib/api";
+
+function stateBadge(integration: IntegrationStatusView) {
+  if (!integration.configured) return <Badge variant="outline">Unconfigured · Demo</Badge>;
+  if (integration.connectionState === "connected") return <Badge variant="success">Connected</Badge>;
+  if (integration.connectionState === "error") return <Badge variant="destructive">Error</Badge>;
+  return <Badge variant="warning">{integration.connectionState}</Badge>;
+}
+
+/**
+ * CMS Integrations (Module 3): Shopify & WordPress connection setup with
+ * encrypted credentials, explicit configured/unconfigured/demo status,
+ * catalog import (sync via worker), Product Optimizer, and human-approved
+ * metadata changes with before/after previews — nothing is applied to the
+ * CMS until an approver clicks Approve.
+ */
+export default function IntegrationsPage() {
+  const queryClient = useQueryClient();
+  const [banner, setBanner] = useState<string | null>(null);
+  const [selectedIntegrationId, setSelectedIntegrationId] = useState<string | null>(null);
+
+  // Shopify OAuth callback: ?shop=...&code=... lands back here after consent.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shop = params.get("shop");
+    const code = params.get("code");
+    if (shop && code) {
+      void (async () => {
+        try {
+          await apiPost("/integrations/shopify/callback", { shop, code });
+          setBanner("Shopify connected via OAuth.");
+          window.history.replaceState({}, "", "/integrations");
+          await queryClient.invalidateQueries({ queryKey: ["integrations"] });
+        } catch (error) {
+          setBanner(error instanceof Error ? error.message : "Shopify OAuth callback failed");
+        }
+      })();
+    }
+    // Runs once on mount by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const integrationsQuery = useQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
+  const projectsQuery = useQuery({ queryKey: ["projects"], queryFn: fetchProjects });
+
+  // WordPress form state
+  const [wpSiteUrl, setWpSiteUrl] = useState("");
+  const [wpUsername, setWpUsername] = useState("");
+  const [wpPassword, setWpPassword] = useState("");
+  const [wpProjectId, setWpProjectId] = useState("");
+  // Shopify form state
+  const [shopDomain, setShopDomain] = useState("");
+  const [shopToken, setShopToken] = useState("");
+  const [shopProjectId, setShopProjectId] = useState("");
+  const [oauthMessage, setOauthMessage] = useState<string | null>(null);
+
+  const wpWebsitesQuery = useQuery({
+    queryKey: ["websites-for-wp", wpProjectId],
+    queryFn: () => fetchWebsites(wpProjectId),
+    enabled: wpProjectId.length > 0,
+  });
+  const [wpWebsiteId, setWpWebsiteId] = useState("");
+
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["integrations"] });
+    await queryClient.invalidateQueries({ queryKey: ["catalog", selectedIntegrationId] });
+    await queryClient.invalidateQueries({ queryKey: ["metadata-changes", selectedIntegrationId] });
+  };
+
+  const connectWpMutation = useMutation({
+    mutationFn: () =>
+      connectWordpress({
+        siteUrl: wpSiteUrl.trim(),
+        username: wpUsername.trim(),
+        applicationPassword: wpPassword,
+        ...(wpProjectId ? { projectId: wpProjectId } : {}),
+        ...(wpWebsiteId ? { websiteId: wpWebsiteId } : {}),
+      }),
+    onSuccess: async (result) => {
+      setBanner(
+        result.connectionState === "connected"
+          ? `WordPress connected (${result.healthDetail ?? "OK"}). Run Sync to import posts/pages.`
+          : `WordPress saved but health check failed: ${result.message}`,
+      );
+      setWpPassword("");
+      await invalidate();
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "WordPress connection failed"),
+  });
+
+  const connectShopifyMutation = useMutation({
+    mutationFn: () =>
+      connectShopify({
+        shopDomain: shopDomain.trim().toLowerCase(),
+        accessToken: shopToken.trim(),
+        ...(shopProjectId ? { projectId: shopProjectId } : {}),
+      }),
+    onSuccess: async (result) => {
+      setBanner(
+        result.connectionState === "connected"
+          ? `Shopify connected (${result.healthDetail ?? "OK"}). Run Sync to import products/collections/pages.`
+          : `Shopify saved but health check failed: ${result.message}`,
+      );
+      setShopToken("");
+      await invalidate();
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "Shopify connection failed"),
+  });
+
+  const oauthMutation = useMutation({
+    mutationFn: () => fetchShopifyAuthorizeUrl(shopDomain.trim().toLowerCase(), `${window.location.origin}/integrations`),
+    onSuccess: (result) => {
+      if (result.url) {
+        window.location.href = result.url;
+      } else {
+        setOauthMessage(result.message);
+      }
+    },
+    onError: (e) => setOauthMessage(e instanceof Error ? e.message : "OAuth unavailable"),
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: (id: string) => syncIntegration(id),
+    onSuccess: async () => {
+      setBanner("Sync queued — the worker imports the catalog in the background; refresh in a few seconds.");
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "Sync failed to queue"),
+  });
+
+  const integrations = integrationsQuery.data ?? [];
+  const selected = integrations.find((i) => i.id === selectedIntegrationId) ?? integrations[0] ?? null;
+  const selectedId = selected?.id ?? null;
+
+  const catalogQuery = useQuery({
+    queryKey: ["catalog", selectedId],
+    queryFn: () => fetchCatalog(selectedId as string),
+    enabled: Boolean(selectedId),
+  });
+  const changesQuery = useQuery({
+    queryKey: ["metadata-changes", selectedId],
+    queryFn: () => fetchMetadataChanges(selectedId as string),
+    enabled: Boolean(selectedId),
+  });
+
+  // Product optimizer panel state
+  const [optimizedItem, setOptimizedItem] = useState<CatalogItemRecord | null>(null);
+  const [optimizerIssues, setOptimizerIssues] = useState<SeoIssueRecord[]>([]);
+  const previewMutation = useMutation({
+    mutationFn: (item: CatalogItemRecord) => optimizeCatalogItemPreview(item.id),
+    onSuccess: (result, item) => {
+      setOptimizedItem(item);
+      setOptimizerIssues((result.issues ?? []) as SeoIssueRecord[]);
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "Optimizer preview failed"),
+  });
+  const analyzeMutation = useMutation({
+    mutationFn: (item: CatalogItemRecord) => analyzeCatalogItem(item.id),
+    onSuccess: async (result, item) => {
+      setOptimizedItem(item);
+      setOptimizerIssues((result.issues ?? []) as SeoIssueRecord[]);
+      setBanner("Product analysis saved — issues and a recommendation were recorded.");
+      await queryClient.invalidateQueries({ queryKey: ["ec-issues"] });
+      await queryClient.invalidateQueries({ queryKey: ["seo-issues-top"] });
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "Analysis failed"),
+  });
+
+  // Metadata change modal state
+  const [changeItem, setChangeItem] = useState<CatalogItemRecord | null>(null);
+  const [newTitle, setNewTitle] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+
+  function openChangeModal(item: CatalogItemRecord): void {
+    setChangeItem(item);
+    setNewTitle(item.seoTitle ?? item.title);
+    setNewDescription(item.seoDescription ?? item.description ?? "");
+  }
+
+  const createChangeMutation = useMutation({
+    mutationFn: () =>
+      createMetadataChange(selectedId as string, {
+        catalogItemId: changeItem?.id as string,
+        ...(newTitle ? { title: newTitle } : {}),
+        ...(newDescription ? { description: newDescription } : {}),
+      }),
+    onSuccess: async () => {
+      setChangeItem(null);
+      setBanner("Change proposed — it is PENDING_APPROVAL and has NOT been applied to the CMS yet.");
+      await invalidate();
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "Change proposal failed"),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (changeId: string) => approveMetadataChange(changeId),
+    onSuccess: async (change) => {
+      setBanner(
+        change.status === "APPLIED"
+          ? "Change approved and applied to the CMS."
+          : `Approval attempted — change status is ${change.status}${change.error ? `: ${change.error}` : ""}`,
+      );
+      await invalidate();
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "Approval failed"),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: (changeId: string) => rejectMetadataChange(changeId),
+    onSuccess: async () => {
+      setBanner("Change rejected — the CMS was not modified.");
+      await invalidate();
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "Rejection failed"),
+  });
+
+  const beforeTitle = changeItem ? changeItem.seoTitle ?? changeItem.title : "";
+  const beforeDescription = changeItem ? changeItem.seoDescription ?? changeItem.description ?? "" : "";
+
+  return (
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">CMS Integrations</h1>
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          Connect Shopify or WordPress with encrypted credentials, import catalogs, optimize products, and apply
+          metadata updates only after human approval (before/after snapshots are always recorded).
+        </p>
+      </div>
+
+      {banner ? (
+        <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
+          {banner}
+        </p>
+      ) : null}
+
+      {integrations.length === 0 && !integrationsQuery.isPending ? (
+        <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          Demo state: no CMS is connected yet. Connect Shopify or WordPress below — until credentials are configured,
+          catalogs stay empty and nothing is fabricated.
+        </p>
+      ) : null}
+
+      {/* Connection status list */}
+      <div className="rounded-lg border bg-card p-4 shadow-sm">
+        <h2 className="mb-2 font-medium">Connections</h2>
+        {integrationsQuery.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading integrations…</p>
+        ) : integrations.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No integrations configured.</p>
+        ) : (
+          <ul className="divide-y text-sm">
+            {integrations.map((integration) => (
+              <li key={integration.id} className="flex flex-wrap items-center gap-2 py-2">
+                <button
+                  type="button"
+                  className={`font-medium ${selectedId === integration.id ? "underline" : "hover:underline"}`}
+                  onClick={() => setSelectedIntegrationId(integration.id)}
+                >
+                  {integration.name}
+                </button>
+                <Badge variant="secondary">{integration.type}</Badge>
+                {stateBadge(integration)}
+                <span className="text-xs text-muted-foreground">
+                  {integration.lastSyncAt ? `Last sync ${new Date(integration.lastSyncAt).toLocaleString()}` : "Never synced"}
+                </span>
+                <span className="ml-auto flex gap-2">
+                  <Button variant="outline" size="sm" disabled={syncMutation.isPending || !integration.configured} onClick={() => syncMutation.mutate(integration.id)}>
+                    Sync now
+                  </Button>
+                </span>
+                <span className="w-full text-xs text-muted-foreground">{integration.message}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* WordPress form */}
+        <form
+          className="space-y-3 rounded-lg border bg-card p-4 shadow-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            connectWpMutation.mutate();
+          }}
+        >
+          <h2 className="font-medium">Connect WordPress</h2>
+          <div className="space-y-1">
+            <label htmlFor="wp-site" className="text-sm font-medium">Site URL</label>
+            <Input id="wp-site" placeholder="https://your-site.example.com" value={wpSiteUrl} onChange={(e) => setWpSiteUrl(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label htmlFor="wp-user" className="text-sm font-medium">Username</label>
+              <Input id="wp-user" autoComplete="username" value={wpUsername} onChange={(e) => setWpUsername(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="wp-pass" className="text-sm font-medium">Application Password</label>
+              <Input id="wp-pass" type="password" autoComplete="new-password" value={wpPassword} onChange={(e) => setWpPassword(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label htmlFor="wp-project" className="text-sm font-medium">Project (for imported pages)</label>
+              <select id="wp-project" className={inputClasses} value={wpProjectId} onChange={(e) => setWpProjectId(e.target.value)}>
+                <option value="">No project</option>
+                {(projectsQuery.data ?? []).map((project) => (
+                  <option key={project.id} value={project.id}>{project.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="wp-website" className="text-sm font-medium">Website</label>
+              <select id="wp-website" className={inputClasses} value={wpWebsiteId} onChange={(e) => setWpWebsiteId(e.target.value)}>
+                <option value="">No website mapping</option>
+                {(wpWebsitesQuery.data ?? []).map((website) => (
+                  <option key={website.id} value={website.id}>{website.name} — {website.url}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <Button type="submit" disabled={connectWpMutation.isPending || !wpSiteUrl.trim() || !wpUsername.trim() || !wpPassword}>
+            {connectWpMutation.isPending ? "Connecting…" : "Connect WordPress"}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Credentials are encrypted at rest (AES-256-GCM) and verified live against the WP REST API.
+          </p>
+        </form>
+
+        {/* Shopify form */}
+        <form
+          className="space-y-3 rounded-lg border bg-card p-4 shadow-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            connectShopifyMutation.mutate();
+          }}
+        >
+          <h2 className="font-medium">Connect Shopify</h2>
+          <div className="space-y-1">
+            <label htmlFor="shop-domain" className="text-sm font-medium">Shop domain</label>
+            <Input id="shop-domain" placeholder="your-store.myshopify.com" value={shopDomain} onChange={(e) => setShopDomain(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="shop-token" className="text-sm font-medium">Admin API access token</label>
+            <Input id="shop-token" type="password" autoComplete="new-password" value={shopToken} onChange={(e) => setShopToken(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="shop-project" className="text-sm font-medium">Project</label>
+            <select id="shop-project" className={inputClasses} value={shopProjectId} onChange={(e) => setShopProjectId(e.target.value)}>
+              <option value="">No project</option>
+              {(projectsQuery.data ?? []).map((project) => (
+                <option key={project.id} value={project.id}>{project.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={connectShopifyMutation.isPending || !shopDomain.trim() || !shopToken}>
+              {connectShopifyMutation.isPending ? "Connecting…" : "Connect with token"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!shopDomain.trim() || oauthMutation.isPending}
+              onClick={() => oauthMutation.mutate()}
+            >
+              Connect via OAuth
+            </Button>
+          </div>
+          {oauthMessage ? <p className="text-xs text-amber-700 dark:text-amber-300">{oauthMessage}</p> : null}
+          <p className="text-xs text-muted-foreground">
+            Token connections are verified live against the Admin API. OAuth requires SHOPIFY_CLIENT_ID to be
+            configured on the server — otherwise use a manual token.
+          </p>
+        </form>
+      </div>
+
+      {/* Selected integration: catalog + optimizer + history */}
+      {selected ? (
+        <div className="space-y-4">
+          <div className="rounded-lg border bg-card p-4 shadow-sm">
+            <h2 className="mb-2 font-medium">Catalog — {selected.name}</h2>
+            {catalogQuery.isPending ? (
+              <p className="text-sm text-muted-foreground">Loading catalog…</p>
+            ) : (catalogQuery.data?.items ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No items imported yet. Click “Sync now” above — the worker imports products, collections and pages in
+                the background.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b bg-muted/50 text-left">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Title</th>
+                      <th className="px-3 py-2 font-medium">Kind</th>
+                      <th className="px-3 py-2 font-medium">Price</th>
+                      <th className="px-3 py-2 font-medium">Available</th>
+                      <th className="px-3 py-2 text-right font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(catalogQuery.data?.items ?? []).map((item) => (
+                      <tr key={item.id} className="border-b last:border-0">
+                        <td className="px-3 py-2">
+                          <span className="font-medium">{item.title}</span>
+                          {item.url ? <span className="block font-mono text-xs text-muted-foreground">{item.url}</span> : null}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge variant="secondary">{item.kind}</Badge>
+                        </td>
+                        <td className="px-3 py-2">{item.price !== null ? `${item.price} ${item.currency ?? ""}`.trim() : "—"}</td>
+                        <td className="px-3 py-2">{item.available ? "Yes" : "No"}</td>
+                        <td className="px-3 py-2">
+                          <div className="flex justify-end gap-2">
+                            <Button variant="outline" size="sm" disabled={previewMutation.isPending} onClick={() => previewMutation.mutate(item)}>
+                              Optimize
+                            </Button>
+                            <Button size="sm" onClick={() => openChangeModal(item)}>
+                              Propose metadata change
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {optimizedItem ? (
+            <div className="rounded-lg border bg-card p-4 shadow-sm">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <h2 className="font-medium">Product optimizer — {optimizedItem.title}</h2>
+                <Button size="sm" variant="outline" disabled={analyzeMutation.isPending} onClick={() => analyzeMutation.mutate(optimizedItem)}>
+                  {analyzeMutation.isPending ? "Analyzing…" : "Save analysis (issues + recommendation)"}
+                </Button>
+              </div>
+              {optimizerIssues.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No optimizer issues found for this item.</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {optimizerIssues.map((issue, index) => (
+                    <li key={index} className="rounded-md border p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={issue.severity === "HIGH" || issue.severity === "CRITICAL" ? "destructive" : issue.severity === "MEDIUM" ? "warning" : "secondary"}>
+                          {issue.severity}
+                        </Badge>
+                        <span className="font-medium">{issue.title}</span>
+                        <span className="font-mono text-xs text-muted-foreground">{issue.type}</span>
+                      </div>
+                      <p className="mt-1 max-w-3xl">{issue.description}</p>
+                      <p className="mt-1 max-w-3xl text-muted-foreground">
+                        <span className="font-medium text-foreground">Fix: </span>
+                        {issue.solution}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : null}
+
+          <div className="rounded-lg border bg-card p-4 shadow-sm">
+            <h2 className="mb-2 font-medium">Metadata change history (human approval required before anything is applied)</h2>
+            {changesQuery.isPending ? (
+              <p className="text-sm text-muted-foreground">Loading history…</p>
+            ) : (changesQuery.data?.items ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No changes proposed yet. Use “Propose metadata change” on a catalog item.</p>
+            ) : (
+              <ul className="divide-y text-sm">
+                {(changesQuery.data?.items ?? []).map((change) => (
+                  <li key={change.id} className="space-y-1 py-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{change.catalogItem?.title ?? change.externalId}</span>
+                      <Badge variant="outline">{change.targetType}</Badge>
+                      <Badge variant={change.status === "APPLIED" ? "success" : change.status === "FAILED" ? "destructive" : change.status === "REJECTED" ? "outline" : "warning"}>
+                        {change.status.replace("_", " ")}
+                      </Badge>
+                      {change.status === "PENDING_APPROVAL" ? (
+                        <span className="ml-auto flex gap-2">
+                          <Button size="sm" disabled={approveMutation.isPending} onClick={() => approveMutation.mutate(change.id)}>
+                            Approve & apply
+                          </Button>
+                          <Button variant="outline" size="sm" disabled={rejectMutation.isPending} onClick={() => rejectMutation.mutate(change.id)}>
+                            Reject
+                          </Button>
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Before: “{change.beforeState.title ?? "—"}” → After: “{change.afterState.title ?? "—"}”
+                      {change.error ? ` · Error: ${change.error}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Before/after approval modal */}
+      {changeItem ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Propose metadata change">
+          <div className="w-full max-w-xl rounded-lg bg-card p-5 shadow-lg">
+            <h2 className="mb-1 text-lg font-semibold">Propose metadata change — {changeItem.title}</h2>
+            <p className="mb-4 text-sm text-muted-foreground">
+              This only creates a <strong>pending approval</strong>. Nothing is written to the CMS until an approver
+              clicks “Approve & apply” in the history above.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="change-title-before" className="text-sm font-medium">Current SEO title</label>
+                <Input id="change-title-before" value={beforeTitle} readOnly disabled />
+              </div>
+              <div>
+                <label htmlFor="change-title" className="text-sm font-medium">New SEO title</label>
+                <Input id="change-title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Leave unchanged to keep current" />
+                {newTitle && newTitle !== beforeTitle ? <p className="mt-1 text-xs text-emerald-700">Will change to: “{newTitle}”</p> : null}
+              </div>
+              <div>
+                <label htmlFor="change-desc-before" className="text-sm font-medium">Current meta description</label>
+                <Input id="change-desc-before" value={beforeDescription} readOnly disabled />
+              </div>
+              <div>
+                <label htmlFor="change-desc" className="text-sm font-medium">New meta description</label>
+                <textarea
+                  id="change-desc"
+                  className="h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  placeholder="Leave unchanged to keep current"
+                />
+                {newDescription && newDescription !== beforeDescription ? (
+                  <p className="mt-1 text-xs text-emerald-700">Will change to: “{newDescription}”</p>
+                ) : null}
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setChangeItem(null)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={createChangeMutation.isPending || (!newTitle.trim() && !newDescription.trim())}
+                onClick={() => createChangeMutation.mutate()}
+              >
+                {createChangeMutation.isPending ? "Submitting…" : "Submit for approval"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

@@ -209,6 +209,9 @@ importers:
       '@prisma/client':
         specifier: 5.22.0
         version: 5.22.0(prisma@5.22.0)
+      '@seo/cms-adapters':
+        specifier: workspace:*
+        version: link:../../packages/cms-adapters
       '@seo/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
@@ -346,6 +349,9 @@ importers:
       '@prisma/client':
         specifier: 5.22.0
         version: 5.22.0(prisma@5.22.0)
+      '@seo/cms-adapters':
+        specifier: workspace:*
+        version: link:../../packages/cms-adapters
       '@seo/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
@@ -383,6 +389,18 @@ importers:
       dotenv-cli:
         specifier: ^8.0.0
         version: 8.0.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^2.1.5
+        version: 2.1.9(@types/node@22.20.8)
+
+  packages/cms-adapters:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.0
+        version: 22.20.8
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

@@ -74,9 +74,23 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ projec
             <p className="mt-1 text-sm text-muted-foreground">No SEO audit yet — audits arrive with the crawler (Phase 3).</p>
           )}
         </div>
-        <Link href={`/projects/${projectId}/keywords`}>
-          <Button variant="outline">Keyword Research</Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/projects/${projectId}/keywords`}>
+            <Button variant="outline">Keyword Research</Button>
+          </Link>
+          <Link href={`/projects/${projectId}/content`}>
+            <Button variant="outline">Content Strategy</Button>
+          </Link>
+          <Link href={`/projects/${projectId}/competitors`}>
+            <Button variant="outline">Competitors</Button>
+          </Link>
+          <Link href={`/projects/${projectId}/backlinks`}>
+            <Button variant="outline">Backlinks</Button>
+          </Link>
+          <Link href="/integrations">
+            <Button variant="outline">CMS Integrations</Button>
+          </Link>
+        </div>
       </div>
 
       {serverError ? (
@@ -163,6 +177,12 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ projec
                       </Link>
                       <Link href={`/projects/${projectId}/websites/${website.id}/structured-data`}>
                         <Button variant="outline" size="sm">Structured Data</Button>
+                      </Link>
+                      <Link href={`/projects/${projectId}/websites/${website.id}/ecommerce`}>
+                        <Button variant="outline" size="sm">E-commerce</Button>
+                      </Link>
+                      <Link href={`/projects/${projectId}/websites/${website.id}/saas`}>
+                        <Button variant="outline" size="sm">SaaS SEO</Button>
                       </Link>
                     </div>
                   </td>

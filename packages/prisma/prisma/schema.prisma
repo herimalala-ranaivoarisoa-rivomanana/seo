@@ -137,6 +137,10 @@ model Organization {
   subscriptions          Subscription[]
   notifications          Notification[]
   reports                Report[]
+  catalogItems           CatalogItem[]
+  cmsMetadataChanges     CmsMetadataChange[]
+  contentClusters        ContentCluster[]
+  contentBriefs          ContentBrief[]
 
   @@index([slug])
   @@index([plan])
@@ -321,6 +325,8 @@ model Project {
   recommendations   Recommendation[]
   aiVisibilityChecks   AiVisibilityCheck[]
   aiVisibilityResults  AiVisibilityResult[]
+  contentClusters      ContentCluster[]
+  contentBriefs        ContentBrief[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -374,6 +380,7 @@ model WebsitePage {
   url              String     @db.Text
   canonicalUrl     String?    @db.Text
   depth            Int        @default(0)
+  pageType         PageType   @default(UNKNOWN)
   statusCode       Int?
   contentType      String?
   title            String?    @db.Text
@@ -412,6 +419,7 @@ model WebsitePage {
   keywordRankings   KeywordRanking[]
   recommendations   Recommendation[]
   keywordTargets    KeywordTarget[]
+  pillarClusters    ContentCluster[]    @relation("ClusterPillarPage")
   pageLinksFrom     PageLink[]          @relation("PageLinkFrom")
   pageLinksTo       PageLink[]          @relation("PageLinkTo")
 
@@ -673,6 +681,8 @@ model Keyword {
   gaps            KeywordGap[]
   recommendations Recommendation[]
   targets         KeywordTarget[]
+  targetClusters  ContentCluster[]    @relation("ClusterTargetKeyword")
+  contentBriefs   ContentBrief[]
 
   @@unique([organizationId, projectId, term, language, country])
   @@index([organizationId])
@@ -700,6 +710,7 @@ model KeywordGroup {
   parent       KeywordGroup?         @relation("KeywordGroupHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
   children     KeywordGroup[]        @relation("KeywordGroupHierarchy")
   keywords     KeywordGroupKeyword[]
+  contentClusters ContentCluster[]
 
   @@unique([organizationId, projectId, name])
   @@index([organizationId])
@@ -1121,6 +1132,8 @@ model Integration {
 
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   credentials  ApiCredential[]
+  catalogItems CatalogItem[]
+  metadataChanges CmsMetadataChange[]
 
   @@unique([organizationId, type, name])
   @@index([organizationId])
@@ -1401,6 +1414,177 @@ model RecommendationAction {
   @@index([type])
   @@index([status])
   @@map("recommendation_actions")
+}
+
+/// Page classification shared by the E-commerce and SaaS engines (Phase 4).
+enum PageType {
+  UNKNOWN
+  HOMEPAGE
+  CATEGORY
+  SUBCATEGORY
+  PRODUCT
+  BRAND
+  COLLECTION
+  FILTERED
+  FEATURE
+  SOLUTION
+  INDUSTRY
+  PRICING
+  COMPARISON
+  ALTERNATIVE
+  DOCUMENTATION
+  BLOG
+  USE_CASE
+  OTHER
+}
+
+enum CatalogKind {
+  PRODUCT
+  COLLECTION
+  PAGE
+  POST
+  ARTICLE
+}
+
+enum CmsChangeStatus {
+  PENDING_APPROVAL
+  APPROVED
+  APPLIED
+  REJECTED
+  FAILED
+}
+
+enum ContentBriefStatus {
+  IDEA
+  RESEARCHING
+  BRIEF_READY
+  IN_PRODUCTION
+  PUBLISHED
+}
+
+/// Imported CMS catalog entry (Shopify product/collection/page, WordPress post/page).
+model CatalogItem {
+  id             String      @id @default(cuid())
+  organizationId String
+  integrationId  String
+  kind           CatalogKind
+  externalId     String
+  title          String      @db.Text
+  url            String?     @db.Text
+  handle         String?
+  description    String?     @db.Text
+  seoTitle       String?     @db.Text
+  seoDescription String?     @db.Text
+  price          Float?
+  currency       String?
+  available      Boolean     @default(true)
+  imageUrl       String?     @db.Text
+  imageAlt       String?
+  raw            Json        @default("{}")
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration  Integration         @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  metadataChanges CmsMetadataChange[]
+
+  @@unique([integrationId, kind, externalId])
+  @@index([organizationId])
+  @@index([integrationId])
+  @@index([kind])
+  @@map("catalog_items")
+}
+
+/// Human-approved CMS metadata change with before/after snapshots (Phase 4).
+model CmsMetadataChange {
+  id            String          @id @default(cuid())
+  organizationId String
+  integrationId String
+  catalogItemId String?
+  targetType    String
+  externalId    String
+  url           String?         @db.Text
+  beforeState   Json            @default("{}")
+  afterState    Json            @default("{}")
+  status        CmsChangeStatus @default(PENDING_APPROVAL)
+  requestedBy   String
+  approvedBy    String?
+  decisionNote  String?         @db.Text
+  error         String?         @db.Text
+  appliedAt     DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration  Integration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  catalogItem  CatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([integrationId])
+  @@index([status])
+  @@map("cms_metadata_changes")
+}
+
+/// Thematic content cluster (pillar + supporting keyword group alignment).
+model ContentCluster {
+  id              String    @id @default(cuid())
+  organizationId  String
+  projectId       String
+  name            String
+  description     String?   @db.Text
+  pillarPageId    String?
+  targetKeywordId String?
+  groupId         String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  pillarPage    WebsitePage?   @relation("ClusterPillarPage", fields: [pillarPageId], references: [id], onDelete: SetNull)
+  targetKeyword Keyword?       @relation("ClusterTargetKeyword", fields: [targetKeywordId], references: [id], onDelete: SetNull)
+  group         KeywordGroup?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  briefs        ContentBrief[]
+
+  @@unique([organizationId, projectId, name])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([deletedAt])
+  @@map("content_clusters")
+}
+
+/// Editorial content brief / calendar entry (Phase 4 content planning).
+model ContentBrief {
+  id              String             @id @default(cuid())
+  organizationId  String
+  projectId       String
+  clusterId       String?
+  keywordId       String?
+  title           String
+  searchIntent    SearchIntent       @default(INFORMATIONAL)
+  targetWordCount Int?
+  outline         Json               @default("[]")
+  internalLinks   Json               @default("[]")
+  status          ContentBriefStatus @default(IDEA)
+  dueDate         DateTime?          @db.Date
+  publishedUrl    String?            @db.Text
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  deletedAt       DateTime?
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  cluster      ContentCluster? @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+  keyword      Keyword?        @relation(fields: [keywordId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([clusterId])
+  @@index([keywordId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([deletedAt])
+  @@map("content_briefs")
 }
 
 enum IntegrationType {
