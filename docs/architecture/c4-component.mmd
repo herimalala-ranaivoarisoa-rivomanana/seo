@@ -45,6 +45,11 @@ Container_Boundary(backend, "Backend — apps/api (NestJS 12 modules)") {
     Component(agents_ctrl, "AgentsController", "agents/", "7-agent catalog, trigger execution, persisted trace viewer")
     Component(workflows_ctrl, "WorkflowsController", "workflows/", "DAG CRUD/execute, HITL approval queue approve/reject, rollback")
     Component(workflow_graph, "WorkflowGraph (pure)", "workflows/workflow-graph.ts", "Definition validation, condition evaluation, branch selection")
+    Component(billing_ctrl, "BillingController", "billing/", "plans, usage, subscription, checkout/portal/webhook")
+    Component(quota_guard, "QuotaGuard (global)", "billing/quota.guard.ts", "@RequireQuota enforcement -> HTTP 402 with upgrade guidance")
+    Component(notif_svc, "NotificationsService", "notifications/", "emit() + feed/unread/mark-all; pluggable email adapter (noop/webhook)")
+    Component(recs_ctrl, "RecommendationsController", "recommendations/", "org-wide inbox; accept/reject/defer/assign/complete/verify + AuditLog")
+    Component(dash_ctrl, "DashboardController", "dashboard/", "executive aggregation with explicit disconnected/demo sources")
 }
 
 Rel(projects_ctrl, websites_ctrl, "REST nesting", "POST/GET /projects/:id/websites")
@@ -78,6 +83,10 @@ Rel(mcp_ctrl, llm_router, "package @seo/mcp", "tool catalog + RBAC-scoped calls"
 Rel(agents_ctrl, redis, "BullMQ", "enqueue agent:execute")
 Rel(workflows_ctrl, workflow_graph, "pure fns", "validate definition DAG")
 Rel(workflows_ctrl, redis, "BullMQ", "enqueue workflow:execute/resume/rollback")
+Rel(quota_guard, billing_ctrl, "package billing", "usage snapshot per gated request")
+Rel(notif_svc, prisma_svc, "DI", "notification rows + best-effort email dispatch")
+Rel(recs_ctrl, prisma_svc, "DI + AuditLog", "transition state machine + audit entries")
+Rel(dash_ctrl, prisma_svc, "DI (read models)", "org-wide executive aggregation")
 Rel(guards, prisma_svc, "DI", "membership + permissions")
 Rel(projects_ctrl, prisma_svc, "DI", "tenant CRUD")
 Rel(websites_ctrl, prisma_svc, "DI", "tenant CRUD")

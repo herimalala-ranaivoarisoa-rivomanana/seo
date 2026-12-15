@@ -22,6 +22,7 @@ Container_Boundary(backend_b, "Backend — apps/api (NestJS 12 ESM)") {
     Container(reports_module, "Reports Engine", "NestJS, pdfkit/exceljs, MinIO S3", "PDF/CSV/XLSX generation, scheduled repeatable jobs, presigned downloads")
     Container(agents_module, "Agents + LLM Router", "NestJS, @seo/llm, @seo/mcp", "7-agent catalog, model routing (encrypted providers), execution trigger/trace")
     Container(workflows_module, "Workflows + HITL", "NestJS, DAG templates", "5 core workflows, execution history, human approval gate (diffs, rollback)")
+    Container(billing_module, "Billing, Quotas & Notifications", "NestJS, Stripe adapter, email adapter", "Plan tiers + QuotaGuard (402), usage, notifications feed + triggers, recommendation center")
 }
 
 Container_Boundary(workers_b, "Worker — apps/worker (single BullMQ application)") {
@@ -53,5 +54,7 @@ Rel(reports_module, analytics_module, "DI (read models)", "report data aggregati
     Rel(agents_module, worker, "BullMQ agent queue", "agent:execute jobs")
     Rel(workflows_module, worker, "BullMQ workflow queue", "workflow:execute/resume/rollback jobs")
     Rel(workflows_module, agents_module, "DI (DAG AGENT nodes)", "agent executions inside workflows")
+    Rel(billing_module, postgres, "Prisma read/write", "plans, usage counters, notifications, recommendations")
+    Rel(worker, billing_module, "DB notifications", "crawl/sync/approval triggers write Notification rows")
 Rel(integrations_module, shopify, "HTTPS + encrypted token", "Catalog import + approved metadata writes only")
 Rel(integrations_module, wp, "HTTPS REST + App Password", "Catalog import + approved metadata writes only")
