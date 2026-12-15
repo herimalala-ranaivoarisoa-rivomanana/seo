@@ -65,10 +65,11 @@ export class EcommerceController {
     @CurrentOrganization() organization: OrganizationContextInfo | undefined,
     @CurrentUser() user: AuthenticatedUser | undefined,
     @Param("itemId") itemId: string,
-    @Body(zodPipe(analyzeBodySchema)) _input: { persist?: boolean },
+    @Body(zodPipe(analyzeBodySchema)) input: { persist?: boolean },
   ) {
     const ctx = requireContext(organization, user);
-    void _input;
-    return this.ecommerce.optimizeCatalogItem(ctx.organization.id, ctx.user.userId, itemId, true);
+    // persist=false => preview only (issues computed, nothing written);
+    // default true persists issues + Recommendation (see optimizeCatalogItem).
+    return this.ecommerce.optimizeCatalogItem(ctx.organization.id, ctx.user.userId, itemId, input.persist ?? true);
   }
 }

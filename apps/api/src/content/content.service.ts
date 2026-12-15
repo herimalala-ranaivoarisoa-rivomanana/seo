@@ -13,7 +13,6 @@ import type {
   UpdateContentBriefInput,
   UpdateContentClusterInput,
 } from "@seo/validators";
-import { classifyIntent } from "../keywords/intent-classifier.js";
 import { cursorArgs, paginateRows } from "../common/utils/pagination.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
@@ -278,7 +277,6 @@ export class ContentService {
     if (input.clusterId) {
       await this.getClusterOr404(organizationId, actorId, input.clusterId);
     }
-    const classification = classifyIntent(keyword.term);
     const intent = keyword.intent;
     const suggestions = await this.internalLinkSuggestions(organizationId, actorId, projectId, keyword.term);
     return this.prisma.withOrganization(organizationId, actorId, async () =>
@@ -298,7 +296,6 @@ export class ContentService {
         },
       }),
     );
-    void classification;
   }
 
   async createBrief(organizationId: string, actorId: string, projectId: string, input: CreateContentBriefInput) {

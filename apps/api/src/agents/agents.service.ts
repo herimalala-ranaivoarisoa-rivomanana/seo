@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { AgentType } from "@prisma/client";
 import { AGENT_CATALOG, getAgentCatalogEntry, type AgentTypeValue } from "@seo/mcp";
 import type { CursorPagination } from "@seo/types";
 import type { TriggerAgentInput } from "@seo/validators";
@@ -33,7 +34,7 @@ export class AgentsService {
       const created = [];
       for (const entry of AGENT_CATALOG) {
         const existing = await this.prisma.tenant.agent.findFirst({
-          where: { projectId, type: entry.type as never, isSystem: true },
+          where: { projectId, type: entry.type as AgentType, isSystem: true },
           select: { id: true },
         });
         if (!existing) {
@@ -42,7 +43,7 @@ export class AgentsService {
               organizationId,
               projectId,
               name: entry.name,
-              type: entry.type as never,
+              type: entry.type as AgentType,
               description: entry.description,
               systemPrompt: entry.systemPrompt,
               capabilities: entry.allowedTools,

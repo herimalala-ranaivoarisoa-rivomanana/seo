@@ -2,18 +2,20 @@
 
 Multi-tenant SaaS for technical SEO, crawling, keyword intelligence, AEO/GEO
 visibility and human-in-the-loop AI automation. Architecture: see
-[`ARCHITECTURE.md`](ARCHITECTURE.md) (Phase 0, validated). Product scope:
+[`ARCHITECTURE.md`](ARCHITECTURE.md) (living document, kept in sync after every phase). Product scope:
 [`SPEC.md`](SPEC.md).
 
-**Current status — Phase 1 (Foundations):** Turborepo/pnpm monorepo, Docker
-Compose infrastructure (PostgreSQL, Redis/BullMQ, MinIO), Prisma schema +
-tenant extension + RBAC seed, NestJS API (`/api/v1`, Swagger, auth,
-organizations, RBAC guards), BullMQ worker foundation, Next.js web app
-(login/register, dashboard, organization switcher), unit/integration tests, CI.
+**Current status — Phase 7 (AI SEO Automation & MCP) complete:** all seven
+modules implemented and validated — SEO fundamentals, technical SEO &
+crawler, e-commerce/SaaS SEO, AEO/GEO & entity SEO, SEO data engineering
+(GSC/GA4 sync, analytics, scheduled reports), and AI automation
+(provider-agnostic LLM routing, internal MCP servers, 7 specialized agents,
+DAG workflows with human-in-the-loop approvals). 256 tests green.
+Next: Phase 8 (unified SaaS platform, billing/quotas).
 
 ## Prerequisites
 
-- Node.js ≥ 20 (22 recommended), pnpm 9 (`corepack enable`)
+- Node.js ≥ 22, pnpm 12.29.0 (`corepack enable` — matches `packageManager` in the root `package.json` and all Dockerfiles)
 - Docker + Docker Compose v2
 
 ## Quick start (local development)
@@ -37,6 +39,9 @@ pnpm dev                        # turbo dev (api :4000, web :3000, worker health
 
 ```bash
 cp .env.example .env
+# Required for the app profile: set real JWT_SECRET and ENCRYPTION_MASTER_KEY
+# (32-byte base64, e.g. `openssl rand -base64 32`) in .env — the production
+# compose services deliberately have NO defaults and refuse to start without them.
 docker compose --profile app up --build -d   # postgres/redis/minio + migrate + api + worker + web
 docker compose --profile edge up -d nginx    # optional reverse proxy on :80
 ```
@@ -45,13 +50,17 @@ docker compose --profile edge up -d nginx    # optional reverse proxy on :80
 
 | Path | Contents |
 |---|---|
-| `apps/api` (`@seo/api`) | NestJS API — auth, users, organizations, RBAC guards, health |
-| `apps/web` (`@seo/web`) | Next.js App Router — login/register, dashboard, org switcher |
-| `apps/worker` (`@seo/worker`) | BullMQ worker foundation (all queues, health endpoint) |
+| `apps/api` (`@seo/api`) | NestJS API — all domain modules (auth/RBAC, crawling, technical SEO, keywords, CMS integrations, AEO/GEO/entities, analytics/reports, AI/LLM routing, agents, workflows+HITL) |
+| `apps/web` (`@seo/web`) | Next.js App Router — dashboard, project/website SEO views, AI & Automation (agents, MCP explorer, workflows) |
+| `apps/worker` (`@seo/worker`) | BullMQ worker — crawler, CMS/Google sync, AI visibility, agents + DAG workflows, health endpoint |
 | `packages/prisma` (`@seo/prisma`) | Prisma schema, `$extends` tenant extension, RBAC seed |
 | `packages/validators` (`@seo/validators`) | Shared Zod DTO/MCP schemas |
 | `packages/crypto` (`@seo/crypto`) | AES-256-GCM, scrypt passwords, HS256 JWT |
 | `packages/llm` (`@seo/llm`) | Provider-agnostic LLM abstraction + prompt sanitizer |
+| `packages/mcp` (`@seo/mcp`) | Internal MCP servers (20 tools: crawler, GSC, keywords, CMS, analytics) + 7-agent catalog |
+| `packages/google-adapters` (`@seo/google-adapters`) | Google Search Console / GA4 clients + OAuth |
+| `packages/cms-adapters` (`@seo/cms-adapters`) | Shopify / WordPress catalog adapters |
+| `packages/ai-search` (`@seo/ai-search`) | Grounded AI-search providers (Perplexity/Gemini/OpenRouter/ChatGPT Search) |
 | `packages/types` (`@seo/types`) | Permissions, roles, queue names, API types |
 | `packages/ui` (`@seo/ui`) | Shared React primitives (shadcn-style) |
 | `packages/config` (`@seo/config`) | Shared TypeScript configs |

@@ -111,16 +111,26 @@ export class AeoService {
     const evaluations = await this.evaluateAll(organizationId, actorId, websiteId);
 
     const issuesCreated = await this.prisma.withOrganization(organizationId, actorId, async () => {
-      // Refresh ContentAnalysis scores per page (upsert by unique pageId).
+      // Refresh ContentAnalysis scores per page, batched: one findMany for
+      // pages + one for existing analyses (no per-page queries), then
+      // createMany for new rows + parallel updates for existing ones.
+      const pageIds = evaluations.map((e) => e.pageId);
+      const [pages, existingAnalyses] = await Promise.all([
+        this.prisma.tenant.websitePage.findMany({
+          where: { id: { in: pageIds } },
+          select: { id: true, wordCount: true, headings: true },
+        }),
+        this.prisma.tenant.contentAnalysis.findMany({
+          where: { pageId: { in: pageIds } },
+          select: { id: true, pageId: true },
+        }),
+      ]);
+      const pageById = new Map(pages.map((pg) => [pg.id, pg]));
+      const existingByPageId = new Map(existingAnalyses.map((a) => [a.pageId, a]));
+      const analysesToCreate = [];
+      const analysesToUpdate: Array<{ id: string; data: Record<string, unknown> }> = [];
       for (const evaluation of evaluations) {
-        const page = await this.prisma.tenant.websitePage.findFirst({
-          where: { id: evaluation.pageId },
-          select: { wordCount: true, headings: true },
-        });
-        const existing = await this.prisma.tenant.contentAnalysis.findFirst({
-          where: { pageId: evaluation.pageId },
-          select: { id: true },
-        });
+        const page = pageById.get(evaluation.pageId);
         const analysisData = {
           organizationId,
           websiteId,
@@ -131,12 +141,21 @@ export class AeoService {
           recommendations: evaluation.issues.map((i) => ({ type: i.type, title: i.title })),
           analyzedAt: new Date(),
         };
+        const existing = existingByPageId.get(evaluation.pageId);
         if (existing) {
-          await this.prisma.tenant.contentAnalysis.update({ where: { id: existing.id }, data: analysisData });
+          analysesToUpdate.push({ id: existing.id, data: analysisData as Record<string, unknown> });
         } else {
-          await this.prisma.tenant.contentAnalysis.create({ data: analysisData });
+          analysesToCreate.push(analysisData);
         }
       }
+      await Promise.all([
+        ...(analysesToCreate.length > 0
+          ? [this.prisma.tenant.contentAnalysis.createMany({ data: analysesToCreate as never, skipDuplicates: true })]
+          : []),
+        ...analysesToUpdate.map((u) =>
+          this.prisma.tenant.contentAnalysis.update({ where: { id: u.id }, data: u.data as never }),
+        ),
+      ]);
 
       await this.prisma.tenant.seoIssue.deleteMany({
         where: { websiteId, status: "OPEN", type: { in: [...AEO_ISSUE_TYPES] } },

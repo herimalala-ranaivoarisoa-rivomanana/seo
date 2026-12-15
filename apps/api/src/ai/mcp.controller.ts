@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Inject, Param, Post, UseGuards } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { createSeoMcpServers } from "@seo/mcp";
 import { z } from "zod";
@@ -66,7 +67,7 @@ export class McpController {
       organizationId: ctx.organization.id,
       actorId: ctx.user.userId,
       permissions: ctx.organization.permissions,
-      idempotencyKey: `mcp-explorer-${toolName}-${Date.now()}`,
+      idempotencyKey: `mcp-explorer-${toolName}-${randomUUID()}`,
     });
     return { tool: toolName, ...result };
   }

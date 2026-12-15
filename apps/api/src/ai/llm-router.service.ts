@@ -1,5 +1,6 @@
 import { Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { createLLMProvider, chatWithTimeoutAndRetry, type LLMProvider } from "@seo/llm";
+import type { IntegrationType } from "@prisma/client";
 import { decryptText, encryptText } from "@seo/crypto";
 import { APP_CONFIG, type AppConfig } from "../config/configuration.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -51,6 +52,13 @@ export const LLM_PROVIDER_CATALOG: LlmProviderCatalogEntry[] = [
   },
 ];
 
+/** Typed provider -> IntegrationType map (no string casts). */
+const PROVIDER_INTEGRATION_TYPE: Record<LlmProviderId, IntegrationType> = {
+  OPENROUTER: "OPENROUTER",
+  CLAUDE: "CLAUDE",
+  OPENAI_COMPATIBLE: "OPENAI_COMPATIBLE",
+};
+
 export interface ResolvedLlmProvider {
   provider: LLMProvider;
   providerId: LlmProviderId;
@@ -100,7 +108,7 @@ export class LlmRouterService {
   ): Promise<StoredLlmPayload | null> {
     const integrations = await this.prisma.withOrganization(organizationId, actorId, async () =>
       this.prisma.tenant.integration.findMany({
-        where: { type: providerId as never, deletedAt: null },
+        where: { type: PROVIDER_INTEGRATION_TYPE[providerId], deletedAt: null },
         include: {
           credentials: {
             where: { deletedAt: null },
@@ -192,7 +200,7 @@ export class LlmRouterService {
     );
     const existing = await this.prisma.withOrganization(organizationId, actorId, async () =>
       this.prisma.tenant.integration.findFirst({
-        where: { type: providerId as never, deletedAt: null },
+        where: { type: PROVIDER_INTEGRATION_TYPE[providerId], deletedAt: null },
         orderBy: { createdAt: "desc" },
         select: { id: true },
       }),
@@ -209,7 +217,7 @@ export class LlmRouterService {
       const created = await this.prisma.tenant.integration.create({
         data: {
           organizationId,
-          type: providerId as never,
+          type: PROVIDER_INTEGRATION_TYPE[providerId],
           name: input.name ?? `LLM: ${catalog.displayName}`,
           config: { providerId },
           status: "PENDING",
@@ -236,7 +244,7 @@ export class LlmRouterService {
   async disconnectProvider(organizationId: string, actorId: string, providerId: LlmProviderId): Promise<void> {
     await this.prisma.withOrganization(organizationId, actorId, async () => {
       const integration = await this.prisma.tenant.integration.findFirst({
-        where: { type: providerId as never, deletedAt: null },
+        where: { type: PROVIDER_INTEGRATION_TYPE[providerId], deletedAt: null },
         orderBy: { createdAt: "desc" },
         select: { id: true },
       });

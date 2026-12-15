@@ -2,6 +2,7 @@
  * credentials first (ADR-009), environment fallbacks second, explicit
  * unconfigured error otherwise — agents never fabricate model output. */
 
+import type { IntegrationType } from "@prisma/client";
 import { decryptText } from "@seo/crypto";
 import { createLLMProvider, type LLMProvider } from "@seo/llm";
 import type { TenantPrismaClient } from "@seo/prisma";
@@ -20,6 +21,13 @@ interface StoredLlmPayload {
   baseUrl?: string;
   model?: string;
 }
+
+/** Typed provider → IntegrationType map (no string casts). */
+const PROVIDER_INTEGRATION_TYPE: Record<WorkerLlmProviderId, IntegrationType> = {
+  OPENROUTER: "OPENROUTER",
+  CLAUDE: "CLAUDE",
+  OPENAI_COMPATIBLE: "OPENAI_COMPATIBLE",
+};
 
 const DEFAULT_MODELS: Record<WorkerLlmProviderId, string> = {
   OPENROUTER: "nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -63,7 +71,7 @@ export async function resolveWorkerLlm(
 
   for (const providerId of order) {
     const integration = await tenant.integration.findFirst({
-      where: { type: providerId as never, deletedAt: null },
+      where: { type: PROVIDER_INTEGRATION_TYPE[providerId], deletedAt: null },
       include: {
         credentials: {
           where: { deletedAt: null },

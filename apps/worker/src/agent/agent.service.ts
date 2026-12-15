@@ -17,7 +17,7 @@ import {
   runWithTenant,
   type TenantPrismaClient,
 } from "@seo/prisma";
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient, RecommendationType } from "@prisma/client";
 import { resolveWorkerLlm } from "./llm-resolver.js";
 
 /**
@@ -426,7 +426,7 @@ export class AgentService {
           ...(websiteId ? { websiteId } : {}),
           ...(pageId ? { pageId } : {}),
           ...(keywordId ? { keywordId } : {}),
-          type: (rec.type ?? DEFAULT_RECOMMENDATION_TYPE[agent.type] ?? "OPTIMIZE_PAGE") as never,
+          type: (rec.type ?? DEFAULT_RECOMMENDATION_TYPE[agent.type] ?? "OPTIMIZE_PAGE") as RecommendationType,
           title: rec.title,
           description: rec.description,
           rationale: `${rec.rationale}${evidenceText}`,

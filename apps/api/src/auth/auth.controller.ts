@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, UnauthorizedException } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { loginSchema, refreshSchema, registerSchema, type LoginInput, type RefreshInput, type RegisterInput } from "@seo/validators";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
 import { Public } from "../common/decorators/public.decorator.js";
@@ -19,7 +20,9 @@ const credentialsBody = {
   },
 };
 
-/** Authentication endpoints: register, login, refresh rotation, logout, me. */
+/** Authentication endpoints: register, login, refresh rotation, logout, me.
+ * Credential endpoints are rate-limited per IP (brute-force protection):
+ * register/login 5/min, refresh 20/min (see @Throttle below). */
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
@@ -29,6 +32,7 @@ export class AuthController {
   ) {}
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post("register")
   @ApiOperation({ summary: "Register a user and create their first organization (OWNER)" })
   @ApiBody(credentialsBody)
@@ -41,6 +45,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Email/password login" })
@@ -52,6 +57,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post("refresh")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Rotate a refresh token (single-use)" })

@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AuthModule } from "./auth/auth.module.js";
 import { GlobalExceptionFilter } from "./common/filters/global-exception.filter.js";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard.js";
@@ -44,6 +45,17 @@ import { WebsitesModule } from "./websites/websites.module.js";
 @Module({
   imports: [
     ConfigModule,
+    // Rate limiting (global 300 req/min/IP; auth endpoints override stricter
+    // via @Throttle in AuthController). Skipped under NODE_ENV=test so the
+    // integration suites (hundreds of local requests) stay deterministic.
+    ThrottlerModule.forRoot([
+      {
+        name: "default",
+        ttl: 60_000,
+        limit: 300,
+        skipIf: () => process.env.NODE_ENV === "test",
+      },
+    ]),
     PrismaModule,
     AuthModule,
     UsersModule,
@@ -73,6 +85,7 @@ import { WebsitesModule } from "./websites/websites.module.js";
   ],
   providers: [
     AppLoggerService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

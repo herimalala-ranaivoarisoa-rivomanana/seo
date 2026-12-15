@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import type { ApprovalStatus } from "@prisma/client";
 import type { CursorPagination } from "@seo/types";
 import type {
   ApprovalDecisionInput,
@@ -199,7 +200,7 @@ export class WorkflowsService {
   async listApprovals(organizationId: string, actorId: string, status = "PENDING") {
     return this.prisma.withOrganization(organizationId, actorId, async () =>
       this.prisma.tenant.workflowApproval.findMany({
-        where: { status: status as never },
+        where: { status: status as ApprovalStatus },
         include: { workflow: { select: { id: true, name: true } } },
         orderBy: { createdAt: "asc" },
         take: 100,
