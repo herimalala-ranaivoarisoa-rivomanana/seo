@@ -14,10 +14,13 @@ Container_Boundary(backend_b, "Backend — apps/api (NestJS 12 ESM)") {
     Container(seo_fundamentals, "SEO Fundamentals", "NestJS, Prisma", "Crawl visualizer reads, Indexability Analyzer, Keyword Research")
     Container(crawling_module, "Crawling Orchestration", "NestJS, BullMQ producer", "Start/pause/resume/cancel sessions")
     Container(technical_seo, "Technical SEO + Structured Data", "NestJS, PageSpeed API", "Audit engine + CWV (lab vs field), Schema.org validation")
+    Container(integrations_module, "CMS Integrations", "NestJS, @seo/cms-adapters", "Shopify/WP encrypted credentials, approval-gated metadata changes")
+    Container(ecommerce_module, "E-commerce + SaaS Engines", "NestJS, Prisma", "Page classification, tailored audits, product optimizer, intent mapping")
+    Container(content_module, "Content + Competitors + Backlinks", "NestJS, Prisma", "Clusters/briefs/calendar, measured compare, backlink import/analytics")
 }
 
 Container_Boundary(workers_b, "Worker — apps/worker (single BullMQ application)") {
-    Container(worker, "Worker", "TypeScript 7 ESM, BullMQ 6, Cheerio", "crawl:session BFS crawler (SSRF, robots.txt, sitemaps, Playwright) implemented; audit/sync/agent/workflow/report/ai-visibility foundation processors")
+    Container(worker, "Worker", "TypeScript 7 ESM, BullMQ 6, Cheerio", "crawl:session BFS crawler + sync:shopify/sync:wordpress CMS import implemented; other queues foundation processors")
     Container(health_server, "Worker Health", "node:http :4100", "GET /health with Redis ping")
 }
 
@@ -36,4 +39,7 @@ Rel(worker, redis, "BullMQ consumer", "Queues: crawl (real), others foundation")
 Rel(worker, postgres, "Prisma (tenant-scoped)", "WebsitePage, CrawlResult, PageLink, StructuredDataAnalysis")
 Rel(worker, psi, "HTTPS", "Not used by crawler (API-side CWV)")
 Rel(worker, llm, "HTTPS", "Planned agent processor (Phase 7)")
-Rel(worker, gsc, "HTTPS/OAuth", "Planned sync processor (Phase 5)")
+Rel(worker, gsc, "HTTPS/OAuth", "Planned GSC/GA4 sync processors (Phase 6)")
+Rel(integrations_module, worker, "BullMQ sync queue", "sync:shopify / sync:wordpress jobs")
+Rel(integrations_module, shopify, "HTTPS + encrypted token", "Catalog import + approved metadata writes only")
+Rel(integrations_module, wp, "HTTPS REST + App Password", "Catalog import + approved metadata writes only")
