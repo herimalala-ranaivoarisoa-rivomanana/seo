@@ -364,6 +364,7 @@ export class CrawlerService {
           renderedContentHash: fetchResult.rendered ? sha256Hex(fetchResult.body) : null,
           rawTitle: fetchResult.rendered ? rawTitle : title,
           renderedTitle: fetchResult.rendered ? title : null,
+          contentSignals: parsed?.contentSignals ?? {},
         };
 
         const existingPageId = pageIdByKey.get(pageKey) ?? pageIdByKey.get(normalizeDedupeKey(item.url));

@@ -24,6 +24,23 @@ export interface ParsedPage {
   externalLinks: ParsedLink[];
   imagesTotal: number;
   imagesMissingAlt: number;
+  /** AEO readiness signals extracted for the API analyzer (Phase 5). */
+  contentSignals: ContentSignals;
+}
+
+export interface ContentSignals {
+  /** Headings phrased as questions (Q&A block approximation). */
+  qnaBlocks: number;
+  /** Paragraphs containing a definitional copula ("is/are/refers to/means/defined as"). */
+  definitionCount: number;
+  /** Lists (ul/ol) with at least 3 items. */
+  listCount: number;
+  tableCount: number;
+  /** External links (candidate citations). */
+  citationCount: number;
+  questionHeadings: string[];
+  hasAuthorOrDate: boolean;
+  faqSchemaPresent: boolean;
 }
 
 /** One extracted structured-data object; `__source` records the syntax it came from. */
@@ -122,6 +139,33 @@ export function parseHtml(html: string, pageUrl: string): ParsedHtml {
 
   const structured = extractStructuredData($);
 
+  // AEO content signals (answer-readiness heuristics inputs — see AeoModule).
+  const questionHeadings = headings
+    .map((h) => h.text)
+    .filter((text) => /\?\s*$/.test(text) || /^(how|what|why|when|where|who|which|can|do|does|is|are)\b/i.test(text));
+  let definitionCount = 0;
+  $("p").each((_, el) => {
+    if (/\b(is|are|refers to|means|defined as)\b/i.test($(el).text())) definitionCount += 1;
+  });
+  let listCount = 0;
+  $("ul, ol").each((_, el) => {
+    if ($(el).children("li").length >= 3) listCount += 1;
+  });
+  const hasAuthorOrDate =
+    $('meta[name="author"]').length > 0 ||
+    $('meta[property="article:published_time"]').length > 0 ||
+    $("[itemprop=\"datePublished\"], [itemprop=\"author\"], [rel=\"author\"]").length > 0;
+  const contentSignals: ContentSignals = {
+    qnaBlocks: questionHeadings.length,
+    definitionCount,
+    listCount,
+    tableCount: $("table").length,
+    citationCount: externalLinks.length,
+    questionHeadings,
+    hasAuthorOrDate,
+    faqSchemaPresent: structured.schemas.some((s) => s["@type"] === "FAQPage"),
+  };
+
   return {
     page: {
       title,
@@ -135,6 +179,7 @@ export function parseHtml(html: string, pageUrl: string): ParsedHtml {
       externalLinks,
       imagesTotal,
       imagesMissingAlt,
+      contentSignals,
     },
     structured,
   };

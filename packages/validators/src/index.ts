@@ -392,3 +392,93 @@ export const rejectChangeSchema = z
   })
   .strict();
 export type RejectChangeInput = z.infer<typeof rejectChangeSchema>;
+
+// ============================================================================
+// Phase 5 — Module 4: AEO, GEO AI Visibility, Entity SEO
+// ============================================================================
+
+export const aiEngineSchema = z.enum(["PERPLEXITY", "GEMINI", "CHATGPT_SEARCH", "CLAUDE", "OPENROUTER"]);
+
+export const connectAiProviderSchema = z.object({
+  apiKey: z.string().trim().min(1).max(1000),
+  model: z.string().trim().min(1).max(200).optional(),
+});
+export type ConnectAiProviderInput = z.infer<typeof connectAiProviderSchema>;
+
+export const createAiPromptSchema = z.object({
+  prompt: z.string().trim().min(1).max(2000),
+  label: z.string().trim().max(200).optional(),
+  engine: aiEngineSchema.optional(),
+});
+export type CreateAiPromptInput = z.infer<typeof createAiPromptSchema>;
+
+export const updateAiPromptSchema = z
+  .object({
+    prompt: z.string().trim().min(1).max(2000).optional(),
+    label: z.string().trim().max(200).optional().nullable(),
+    engine: aiEngineSchema.optional().nullable(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+export type UpdateAiPromptInput = z.infer<typeof updateAiPromptSchema>;
+
+export const runAiVisibilitySchema = z
+  .object({
+    promptIds: z.array(z.string().min(1)).max(100).optional(),
+    engines: z.array(aiEngineSchema).max(10).optional(),
+  })
+  .strict();
+export type RunAiVisibilityInput = z.infer<typeof runAiVisibilitySchema>;
+
+export const entityTypeSchema = z.enum([
+  "ORGANIZATION",
+  "BRAND",
+  "PRODUCT",
+  "PERSON",
+  "SOFTWARE",
+  "SERVICE",
+  "INDUSTRY",
+  "LOCATION",
+]);
+
+export const entityIdentifiersSchema = z
+  .object({
+    sameAs: z.array(z.string().trim().url()).max(20).optional(),
+    wikidata: z.string().trim().max(500).optional(),
+    schemaUrl: z.string().trim().url().max(2048).optional(),
+  })
+  .strict();
+
+export const createEntitySchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  type: entityTypeSchema,
+  description: z.string().trim().max(4000).optional(),
+  canonicalUrl: z.string().trim().url().max(2048).optional(),
+  identifiers: entityIdentifiersSchema.optional(),
+});
+export type CreateEntityInput = z.infer<typeof createEntitySchema>;
+
+export const updateEntitySchema = z
+  .object({
+    name: z.string().trim().min(1).max(300).optional(),
+    type: entityTypeSchema.optional(),
+    description: z.string().trim().max(4000).optional().nullable(),
+    canonicalUrl: z.string().trim().url().max(2048).optional().nullable(),
+    identifiers: entityIdentifiersSchema.optional(),
+  })
+  .strict();
+export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
+
+export const createEntityMentionSchema = z.object({
+  sourceUrl: z.string().trim().url().max(4096),
+  pageId: z.string().min(1).optional(),
+  mentionText: z.string().trim().max(2000).optional(),
+  sentiment: z.enum(["POSITIVE", "NEUTRAL", "NEGATIVE"]).optional(),
+});
+export type CreateEntityMentionInput = z.infer<typeof createEntityMentionSchema>;
+
+export const createEntityRelationshipSchema = z.object({
+  toEntityId: z.string().min(1),
+  type: z.string().trim().min(1).max(80),
+});
+export type CreateEntityRelationshipInput = z.infer<typeof createEntityRelationshipSchema>;

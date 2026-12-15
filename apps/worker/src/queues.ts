@@ -2,6 +2,7 @@ import { Queue, Worker, type Job } from "bullmq";
 import { Redis } from "ioredis";
 import type { Logger } from "pino";
 import { QUEUE_NAMES, type QueueName } from "@seo/types";
+import { AiVisibilityService } from "./ai-visibility/ai-visibility.service.js";
 import { CrawlerService } from "./crawler/crawler.service.js";
 import { CmsSyncService } from "./sync/cms-sync.service.js";
 import { parseBaseJob } from "./job.js";
@@ -68,6 +69,7 @@ export function createWorkers(
   logger: Logger,
   crawler: CrawlerService = new CrawlerService(logger.child({ queue: "crawl" })),
   cmsSync: CmsSyncService = new CmsSyncService(logger.child({ queue: "sync" })),
+  aiVisibility: AiVisibilityService = new AiVisibilityService(logger.child({ queue: "ai-visibility" })),
 ): Worker[] {
   const workers: Worker[] = [];
   for (const name of WORKER_QUEUES) {
@@ -82,6 +84,9 @@ export function createWorkers(
         }
         if (name === "sync" && (job.name === "sync:shopify" || job.name === "sync:wordpress")) {
           return cmsSync.runSync(job.data);
+        }
+        if (name === "ai-visibility" && job.name === "ai-visibility:check") {
+          return aiVisibility.runCheck(job.data);
         }
         return processFoundationJob(job, logger);
       },

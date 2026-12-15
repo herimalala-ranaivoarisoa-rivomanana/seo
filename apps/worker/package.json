@@ -23,7 +23,8 @@
     "playwright-core": "^1.66.0",
     "@seo/crypto": "workspace:*",
     "@prisma/client": "5.22.0",
-    "@seo/cms-adapters": "workspace:*"
+    "@seo/cms-adapters": "workspace:*",
+    "@seo/ai-search": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.0",

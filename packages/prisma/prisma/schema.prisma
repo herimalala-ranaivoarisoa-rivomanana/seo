@@ -137,6 +137,10 @@ model Organization {
   subscriptions          Subscription[]
   notifications          Notification[]
   reports                Report[]
+  aiPrompts              AiPrompt[]
+  entities               Entity[]
+  entityMentions         EntityMention[]
+  entityRelationships    EntityRelationship[]
   catalogItems           CatalogItem[]
   cmsMetadataChanges     CmsMetadataChange[]
   contentClusters        ContentCluster[]
@@ -327,6 +331,9 @@ model Project {
   aiVisibilityResults  AiVisibilityResult[]
   contentClusters      ContentCluster[]
   contentBriefs        ContentBrief[]
+  aiPrompts            AiPrompt[]
+  entities             Entity[]
+  entityMentions       EntityMention[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -403,6 +410,9 @@ model WebsitePage {
   renderedContentHash String?
   rawTitle         String?    @db.Text
   renderedTitle    String?    @db.Text
+  // AEO content signals extracted by the crawler parser (Phase 5):
+  // { qnaBlocks, definitionCount, listCount, tableCount, citationCount, questionHeadings[], hasAuthorOrDate }
+  contentSignals   Json        @default("{}")
   crawledAt        DateTime?
   hash             String?
   createdAt        DateTime   @default(now())
@@ -1105,6 +1115,7 @@ enum AiEngine {
   GEMINI
   CHATGPT_SEARCH
   CLAUDE
+  OPENROUTER
 }
 
 enum Sentiment {
@@ -1416,6 +1427,117 @@ model RecommendationAction {
   @@map("recommendation_actions")
 }
 
+/// Monitored AI-search prompt (GEO) — scheduled/on-demand visibility checks.
+model AiPrompt {
+  id             String    @id @default(cuid())
+  organizationId String
+  projectId      String
+  prompt         String    @db.Text
+  label          String?
+  engine         AiEngine?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, projectId, prompt])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("ai_prompts")
+}
+
+enum EntityType {
+  ORGANIZATION
+  BRAND
+  PRODUCT
+  PERSON
+  SOFTWARE
+  SERVICE
+  INDUSTRY
+  LOCATION
+}
+
+/// Entity registry entry (internal knowledge graph node).
+model Entity {
+  id             String     @id @default(cuid())
+  organizationId String
+  projectId      String?
+  name           String
+  type           EntityType
+  description    String?    @db.Text
+  canonicalUrl   String?    @db.Text
+  /// Verifiable external identifiers: { sameAs: string[], wikidata?: string, schemaUrl?: string }
+  identifiers    Json       @default("{}")
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  mentions     EntityMention[]
+  relsFrom     EntityRelationship[] @relation("EntityFrom")
+  relsTo       EntityRelationship[] @relation("EntityTo")
+
+  @@unique([organizationId, name, type])
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([type])
+  @@index([deletedAt])
+  @@map("entities")
+}
+
+/// A detected mention of an entity on a page or external source.
+model EntityMention {
+  id             String     @id @default(cuid())
+  organizationId String
+  entityId       String
+  projectId      String?
+  pageId         String?
+  sourceUrl      String     @db.Text
+  mentionText    String?    @db.Text
+  sentiment      Sentiment?
+  detectedAt     DateTime   @default(now())
+  createdAt      DateTime   @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entity       Entity       @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([entityId])
+  @@index([projectId])
+  @@index([detectedAt])
+  @@map("entity_mentions")
+}
+
+/// Directed relationship edge between two registry entities.
+model EntityRelationship {
+  id             String   @id @default(cuid())
+  organizationId String
+  fromEntityId   String
+  toEntityId     String
+  /// e.g. owns, produces, memberOf, locatedIn, offers, sameAs, relatedTo
+  type           String
+  evidence       Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fromEntity   Entity       @relation("EntityFrom", fields: [fromEntityId], references: [id], onDelete: Cascade)
+  toEntity     Entity       @relation("EntityTo", fields: [toEntityId], references: [id], onDelete: Cascade)
+
+  @@unique([fromEntityId, toEntityId, type])
+  @@index([organizationId])
+  @@index([fromEntityId])
+  @@index([type])
+  @@map("entity_relationships")
+}
+
 /// Page classification shared by the E-commerce and SaaS engines (Phase 4).
 enum PageType {
   UNKNOWN
@@ -1595,6 +1717,10 @@ enum IntegrationType {
   PAGESPEED
   AHREFS
   SEMRUSH
+  PERPLEXITY
+  GEMINI
+  OPENROUTER
+  OPENAI_CHAT
 }
 
 enum IntegrationStatus {

@@ -929,3 +929,202 @@ export function fetchLinkSuggestions(websiteId: string): Promise<{
 }> {
   return apiGet(`/websites/${websiteId}/link-suggestions`);
 }
+
+// ============================================================================
+// Phase 5 — Module 4: AEO, GEO AI Visibility, Entity SEO
+// ============================================================================
+
+export interface AeoEvaluation {
+  pageId: string;
+  url: string;
+  score: number;
+  breakdown: {
+    directAnswer: number;
+    qaBlocks: number;
+    definitions: number;
+    structuredContent: number;
+    citationsTrust: number;
+    intentCoverage: number;
+  };
+  issues: SeoIssueRecord[];
+}
+
+export interface AeoOverview {
+  websiteId: string;
+  totalPages: number;
+  averageScore: number;
+  disclaimer: string;
+  pages: AeoEvaluation[];
+}
+
+export interface AiProviderView {
+  id: string;
+  displayName: string;
+  grounded: boolean;
+  defaultModel: string;
+  description: string;
+  configured: boolean;
+  connectionState: string;
+  demo: boolean;
+}
+
+export interface AiVisibilityDashboard {
+  projectId: string;
+  demo: boolean;
+  message?: string;
+  providers: AiProviderView[];
+  totalChecks: number;
+  brandMentionRate: number | null;
+  byEngine: Array<{ engine: string; checks: number; mentions: number; mentionRate: number; citations: number }>;
+  topCitedUrls: Array<{ url: string; count: number }>;
+  competitorShareOfVoice: Array<{ competitor: string; mentions: number; share: number }>;
+  recentChecks: Array<{
+    id: string;
+    engine: string;
+    query: string;
+    brandMentioned: boolean;
+    citations: Array<{ url: string; title?: string }>;
+    sentiment: string | null;
+    checkedAt: string;
+  }>;
+}
+
+export interface AiPromptRecord {
+  id: string;
+  prompt: string;
+  label: string | null;
+  engine: string | null;
+  isActive: boolean;
+}
+
+export interface EntityRecord {
+  id: string;
+  projectId: string | null;
+  name: string;
+  type: string;
+  description: string | null;
+  canonicalUrl: string | null;
+  identifiers: { sameAs?: string[]; wikidata?: string; schemaUrl?: string };
+  _count?: { mentions: number; relsFrom?: number; relsTo?: number };
+}
+
+export interface EntityGraphResponse {
+  projectId: string;
+  nodes: Array<{
+    id: string;
+    name: string;
+    type: string;
+    description: string | null;
+    canonicalUrl: string | null;
+    identifiers: { sameAs?: string[]; wikidata?: string; schemaUrl?: string };
+    mentionCount: number;
+  }>;
+  edges: Array<{ id: string; fromEntityId: string; toEntityId: string; type: string }>;
+}
+
+export interface EntityConsistencyResponse {
+  projectId: string;
+  entityCount: number;
+  alerts: Array<{
+    type: string;
+    severity: string;
+    entityId: string | null;
+    entityName: string | null;
+    description: string;
+    suggestion: string;
+  }>;
+}
+
+export function fetchAeoOverview(websiteId: string): Promise<AeoOverview> {
+  return apiGet<AeoOverview>(`/websites/${websiteId}/aeo`);
+}
+
+export function runAeoAudit(websiteId: string): Promise<{ issuesCreated: number; averageScore: number; pagesEvaluated: number }> {
+  return apiPost(`/websites/${websiteId}/aeo/audit`, {});
+}
+
+export function fetchAiProviders(projectId: string): Promise<{ providers: AiProviderView[]; demo: boolean; message?: string }> {
+  return apiGet(`/projects/${projectId}/ai-search/providers`);
+}
+
+export function connectAiProvider(projectId: string, providerId: string, apiKey: string, model?: string): Promise<unknown> {
+  return apiPost(`/projects/${projectId}/ai-search/providers/${providerId}/connect`, {
+    apiKey,
+    ...(model ? { model } : {}),
+  });
+}
+
+export function disconnectAiProvider(projectId: string, providerId: string): Promise<void> {
+  return apiDelete<void>(`/projects/${projectId}/ai-search/providers/${providerId}`);
+}
+
+export function fetchAiPrompts(projectId: string): Promise<CursorPage<AiPromptRecord>> {
+  return apiGet<CursorPage<AiPromptRecord>>(`/projects/${projectId}/ai-prompts?limit=100`);
+}
+
+export function createAiPrompt(projectId: string, prompt: string): Promise<AiPromptRecord> {
+  return apiPost<AiPromptRecord>(`/projects/${projectId}/ai-prompts`, { prompt });
+}
+
+export function removeAiPrompt(promptId: string): Promise<void> {
+  return apiDelete<void>(`/ai-prompts/${promptId}`);
+}
+
+export function runAiVisibilityChecks(
+  projectId: string,
+  body: { promptIds?: string[]; engines?: string[] } = {},
+): Promise<{ status: string; demo: boolean; queued: number; message?: string }> {
+  return apiPost(`/projects/${projectId}/ai-visibility/check`, body);
+}
+
+export function fetchAiVisibilityDashboard(projectId: string): Promise<AiVisibilityDashboard> {
+  return apiGet<AiVisibilityDashboard>(`/projects/${projectId}/ai-visibility`);
+}
+
+export function fetchAiVisibilityTrends(
+  projectId: string,
+  engine?: string,
+  days = 30,
+): Promise<{ series: Array<{ date: string; engine: string; visibilityScore: number; mentionCount: number; citationCount: number }> }> {
+  const params = new URLSearchParams({ days: String(days) });
+  if (engine) params.set("engine", engine);
+  return apiGet(`/projects/${projectId}/ai-visibility/trends?${params.toString()}`);
+}
+
+export function fetchEntities(projectId: string): Promise<EntityRecord[]> {
+  return apiGet<EntityRecord[]>(`/projects/${projectId}/entities`);
+}
+
+export function createEntity(
+  projectId: string,
+  body: { name: string; type: string; description?: string; canonicalUrl?: string; identifiers?: { sameAs?: string[]; wikidata?: string } },
+): Promise<EntityRecord> {
+  return apiPost<EntityRecord>(`/projects/${projectId}/entities`, body);
+}
+
+export function extractEntities(websiteId: string): Promise<{ entitiesFound: number; mentionsCreated: number }> {
+  return apiPost(`/websites/${websiteId}/entities/extract`, {});
+}
+
+export function fetchEntityGraph(projectId: string): Promise<EntityGraphResponse> {
+  return apiGet<EntityGraphResponse>(`/projects/${projectId}/entities/graph`);
+}
+
+export function fetchEntityConsistency(projectId: string): Promise<EntityConsistencyResponse> {
+  return apiGet<EntityConsistencyResponse>(`/projects/${projectId}/entities/consistency`);
+}
+
+export function createEntityRelationship(
+  fromEntityId: string,
+  body: { toEntityId: string; type: string },
+): Promise<unknown> {
+  return apiPost(`/entities/${fromEntityId}/relationships`, body);
+}
+
+export function removeEntityRelationship(relationshipId: string): Promise<void> {
+  return apiDelete<void>(`/entity-relationships/${relationshipId}`);
+}
+
+export function fetchEntityMentions(entityId: string): Promise<CursorPage<{ id: string; sourceUrl: string; mentionText: string | null; sentiment: string | null; detectedAt: string }>> {
+  return apiGet(`/entities/${entityId}/mentions?limit=50`);
+}

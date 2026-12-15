@@ -87,6 +87,12 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ projec
           <Link href={`/projects/${projectId}/backlinks`}>
             <Button variant="outline">Backlinks</Button>
           </Link>
+          <Link href={`/projects/${projectId}/ai-visibility`}>
+            <Button variant="outline">AI Visibility (GEO)</Button>
+          </Link>
+          <Link href={`/projects/${projectId}/entities`}>
+            <Button variant="outline">Entity Registry</Button>
+          </Link>
           <Link href="/integrations">
             <Button variant="outline">CMS Integrations</Button>
           </Link>
@@ -183,6 +189,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ projec
                       </Link>
                       <Link href={`/projects/${projectId}/websites/${website.id}/saas`}>
                         <Button variant="outline" size="sm">SaaS SEO</Button>
+                      </Link>
+                      <Link href={`/projects/${projectId}/websites/${website.id}/aeo`}>
+                        <Button variant="outline" size="sm">AEO Inspector</Button>
                       </Link>
                     </div>
                   </td>

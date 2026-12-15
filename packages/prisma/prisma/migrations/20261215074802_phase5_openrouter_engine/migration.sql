@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "AiEngine" ADD VALUE 'OPENROUTER';

@@ -28,7 +28,8 @@
     "zod": "^4.6.7",
     "bullmq": "^6.7.11",
     "ioredis": "^6.1.1",
-    "@seo/cms-adapters": "workspace:*"
+    "@seo/cms-adapters": "workspace:*",
+    "@seo/ai-search": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^12.6.3",
