@@ -26,6 +26,9 @@ export class PromptSanitizer {
    */
   static wrapUntrusted(text: string): string {
     const safe = PromptSanitizer.sanitize(text)
+      // Neutralize any smuggled fence delimiters (opening, closing, and spaced variants).
+      .replace(/<+\s*END_UNTRUSTED_CONTENT\s*>+/gi, "[end-marker removed]")
+      .replace(/<+\s*UNTRUSTED_CONTENT\s*>+/gi, "[start-marker removed]")
       .replace(/<<<\s*UNTRUSTED/g, "<< UNTRUSTED")
       .replace(/UNTRUSTED\s*>>>/g, "UNTRUSTED >>");
     return `<<<UNTRUSTED_CONTENT>>>\n${safe}\n<<<END_UNTRUSTED_CONTENT>>>`;

@@ -1805,6 +1805,8 @@ enum IntegrationType {
   GEMINI
   OPENROUTER
   OPENAI_CHAT
+  CLAUDE
+  OPENAI_COMPATIBLE
 }
 
 enum IntegrationStatus {

@@ -1285,3 +1285,196 @@ export function removeEntityRelationship(relationshipId: string): Promise<void> 
 export function fetchEntityMentions(entityId: string): Promise<CursorPage<{ id: string; sourceUrl: string; mentionText: string | null; sentiment: string | null; detectedAt: string }>> {
   return apiGet(`/entities/${entityId}/mentions?limit=50`);
 }
+
+// ============================================================================
+// Phase 7 — Module 6: AI Automation, LLM Routing, MCP Tools, Workflows & HITL
+// ============================================================================
+
+export interface LlmProviderView {
+  id: string;
+  displayName: string;
+  description: string;
+  defaultModel: string;
+  suggestedModels: string[];
+  configured: boolean;
+  source: "organization-credential" | "environment" | "unconfigured";
+  envApiKeyName: string;
+}
+
+export interface AiAgentRecord {
+  id: string;
+  name: string;
+  type: string;
+  description: string | null;
+  isActive: boolean;
+  isSystem: boolean;
+  allowedTools: string[];
+  groundingTools: string[];
+}
+
+export interface AgentExecutionRecord {
+  id: string;
+  agentId: string;
+  projectId: string | null;
+  status: string;
+  input: Record<string, unknown>;
+  output: {
+    steps?: Array<Record<string, unknown>>;
+    summary?: string;
+    recommendationsCreated?: number;
+    recommendationIds?: string[];
+    provider?: string;
+    model?: string;
+    source?: string;
+  } | null;
+  tokensUsed: Record<string, unknown> | null;
+  costUsd: number | null;
+  error: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  agent?: { id: string; name: string; type: string };
+  recommendations?: Array<{ id: string; title: string; status: string; priority: string }>;
+}
+
+export interface McpToolView {
+  name: string;
+  description: string;
+  scope: "read" | "write";
+  requiredPermissions: string[];
+  inputSchema: Record<string, unknown>;
+}
+
+export interface McpToolsResponse {
+  servers: Array<{ server: string; tools: McpToolView[] }>;
+  totalTools: number;
+}
+
+export interface WorkflowRecord {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  isTemplate: boolean;
+  projectId: string | null;
+  version: number;
+  tags: string[];
+  definition: { startNodeId: string; nodes: Array<Record<string, unknown>> };
+}
+
+export interface WorkflowExecutionRecord {
+  id: string;
+  workflowId: string;
+  projectId: string | null;
+  status: string;
+  currentNodeId: string | null;
+  input: Record<string, unknown>;
+  context: Record<string, unknown>;
+  output: Record<string, unknown> | null;
+  error: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  workflow?: { id: string; name: string };
+  steps?: Array<{ id: string; nodeId: string; nodeType: string; name: string; status: string; retryCount: number; output: Record<string, unknown> | null }>;
+  approvals?: WorkflowApprovalRecord[];
+}
+
+export interface WorkflowApprovalRecord {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  beforeState: Record<string, unknown>;
+  afterState: Record<string, unknown>;
+  executionId: string | null;
+  workflowId: string | null;
+  workflow?: { id: string; name: string } | null;
+  createdAt: string;
+}
+
+export function fetchLlmProviders(): Promise<{ providers: LlmProviderView[]; demo: boolean; message?: string }> {
+  return apiGet("/llm/providers");
+}
+
+export function connectLlmProvider(providerId: string, body: { apiKey: string; baseUrl?: string; model?: string; name?: string }): Promise<unknown> {
+  return apiPost(`/llm/providers/${providerId}/connect`, body);
+}
+
+export function disconnectLlmProvider(providerId: string): Promise<void> {
+  return apiDelete<void>(`/llm/providers/${providerId}`);
+}
+
+export function pingLlmProvider(providerId: string, model?: string): Promise<{ provider: string; model: string; source: string; responseText: string; message: string }> {
+  return apiPost("/llm/ping", { provider: providerId, ...(model ? { model } : {}) });
+}
+
+export function fetchProjectAgents(projectId: string): Promise<{ projectId: string; agents: AiAgentRecord[] }> {
+  return apiGet(`/projects/${projectId}/agents`);
+}
+
+export function triggerAgent(
+  projectId: string,
+  agentRef: string,
+  body: { websiteId?: string; integrationId?: string; input?: Record<string, unknown>; provider?: string; model?: string },
+): Promise<{ executionId: string; jobId: string; agentId: string; agentType: string; status: string }> {
+  return apiPost(`/projects/${projectId}/agents/${encodeURIComponent(agentRef)}/execute`, { projectId, ...body });
+}
+
+export function fetchAgentExecutions(projectId: string): Promise<CursorPage<AgentExecutionRecord>> {
+  return apiGet(`/projects/${projectId}/agent-executions?limit=50`);
+}
+
+export function fetchAgentExecution(executionId: string): Promise<AgentExecutionRecord> {
+  return apiGet(`/agent-executions/${executionId}`);
+}
+
+export function fetchMcpTools(): Promise<McpToolsResponse> {
+  return apiGet("/mcp/tools");
+}
+
+export function callMcpTool(toolName: string, args: Record<string, unknown>): Promise<{ tool: string; ok: boolean; data?: unknown; error?: string }> {
+  return apiPost(`/mcp/tools/${encodeURIComponent(toolName)}/call`, { arguments: args });
+}
+
+export function fetchWorkflows(projectId?: string): Promise<{ templates: WorkflowRecord[]; workflows: WorkflowRecord[] }> {
+  const qs = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
+  return apiGet(`/workflows${qs}`);
+}
+
+export function createWorkflow(body: { name: string; description?: string; projectId?: string; definition: unknown; tags?: string[] }): Promise<WorkflowRecord> {
+  return apiPost<WorkflowRecord>("/workflows", body);
+}
+
+export function patchWorkflow(workflowId: string, body: { status?: string; definition?: unknown; name?: string }): Promise<WorkflowRecord> {
+  return apiPatch<WorkflowRecord>(`/workflows/${workflowId}`, body);
+}
+
+export function executeWorkflow(workflowId: string, body: { projectId?: string; websiteId?: string; integrationId?: string; input?: Record<string, unknown> }): Promise<{ executionId: string; jobId: string; status: string }> {
+  return apiPost(`/workflows/${workflowId}/execute`, body);
+}
+
+export function fetchWorkflowExecutions(projectId?: string): Promise<CursorPage<WorkflowExecutionRecord>> {
+  const qs = projectId ? `?projectId=${encodeURIComponent(projectId)}&limit=50` : "?limit=50";
+  return apiGet(`/workflow-executions${qs}`);
+}
+
+export function fetchWorkflowExecution(executionId: string): Promise<WorkflowExecutionRecord> {
+  return apiGet(`/workflow-executions/${executionId}`);
+}
+
+export function rollbackWorkflowExecution(executionId: string): Promise<{ executionId: string; jobId: string; status: string }> {
+  return apiPost(`/workflow-executions/${executionId}/rollback`, {});
+}
+
+export function fetchWorkflowApprovals(status = "PENDING"): Promise<WorkflowApprovalRecord[]> {
+  return apiGet(`/workflow-approvals?status=${status}`);
+}
+
+export function approveWorkflowApproval(approvalId: string, note?: string): Promise<WorkflowApprovalRecord> {
+  return apiPost(`/workflow-approvals/${approvalId}/approve`, note ? { note } : {});
+}
+
+export function rejectWorkflowApproval(approvalId: string, note?: string): Promise<WorkflowApprovalRecord> {
+  return apiPost(`/workflow-approvals/${approvalId}/reject`, note ? { note } : {});
+}

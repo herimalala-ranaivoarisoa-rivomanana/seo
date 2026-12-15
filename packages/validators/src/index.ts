@@ -559,3 +559,125 @@ export const updateReportScheduleSchema = z
   })
   .strict();
 export type UpdateReportScheduleInput = z.infer<typeof updateReportScheduleSchema>;
+
+// ============================================================================
+// Phase 7 — Module 6: AI Automation, Agents, Workflows & HITL
+// ============================================================================
+
+export const llmProviderIdSchema = z.enum(["OPENROUTER", "CLAUDE", "OPENAI_COMPATIBLE"]);
+
+export const connectLlmProviderSchema = z
+  .object({
+    apiKey: z.string().trim().min(1),
+    baseUrl: z.string().url().optional(),
+    model: z.string().trim().min(1).max(200).optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+  })
+  .strict();
+export type ConnectLlmProviderInput = z.infer<typeof connectLlmProviderSchema>;
+
+export const llmPingSchema = z
+  .object({
+    provider: llmProviderIdSchema,
+    model: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict();
+export type LlmPingInput = z.infer<typeof llmPingSchema>;
+
+export const agentTypeSchema = z.enum([
+  "TECHNICAL_SEO",
+  "KEYWORD_RESEARCH",
+  "CONTENT_SEO",
+  "COMPETITOR_ANALYSIS",
+  "ECOMMERCE_SEO",
+  "GEO",
+  "SEO_STRATEGY",
+]);
+
+export const triggerAgentSchema = z
+  .object({
+    projectId: z.string().min(1),
+    websiteId: z.string().min(1).optional(),
+    integrationId: z.string().min(1).optional(),
+    input: z.record(z.string(), z.unknown()).optional(),
+    model: z.string().trim().min(1).max(200).optional(),
+    provider: llmProviderIdSchema.optional(),
+  })
+  .strict();
+export type TriggerAgentInput = z.infer<typeof triggerAgentSchema>;
+
+export const workflowConditionSchema = z
+  .object({
+    field: z.string().min(1),
+    op: z.enum(["eq", "ne", "gte", "lte", "gt", "lt", "contains"]),
+    value: z.union([z.string(), z.number(), z.boolean()]),
+    onTrue: z.string().min(1),
+    onFalse: z.string().min(1),
+  })
+  .strict();
+
+export const workflowNodeSchema = z
+  .object({
+    id: z.string().min(1),
+    kind: z.enum(["AGENT", "MCP_TOOL", "CONDITION", "APPROVAL", "DELAY"]),
+    label: z.string().min(1),
+    agentType: agentTypeSchema.optional(),
+    toolName: z.string().min(1).optional(),
+    toolInput: z.record(z.string(), z.unknown()).optional(),
+    condition: workflowConditionSchema.optional(),
+    next: z.string().min(1).optional(),
+    onTrue: z.string().min(1).optional(),
+    onFalse: z.string().min(1).optional(),
+    maxRetries: z.number().int().min(0).max(5).optional(),
+    config: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+export type WorkflowNodeInput = z.infer<typeof workflowNodeSchema>;
+
+export const workflowDefinitionSchema = z
+  .object({
+    startNodeId: z.string().min(1),
+    nodes: z.array(workflowNodeSchema).min(1).max(100),
+  })
+  .strict();
+export type WorkflowDefinitionInput = z.infer<typeof workflowDefinitionSchema>;
+
+export const createWorkflowSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(2000).optional(),
+    projectId: z.string().min(1).optional(),
+    definition: workflowDefinitionSchema,
+    isTemplate: z.boolean().optional(),
+    tags: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
+  })
+  .strict();
+export type CreateWorkflowInput = z.infer<typeof createWorkflowSchema>;
+
+export const updateWorkflowSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+    description: z.string().trim().max(2000).optional(),
+    definition: workflowDefinitionSchema.optional(),
+    status: z.enum(["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"]).optional(),
+    tags: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
+  })
+  .strict();
+export type UpdateWorkflowInput = z.infer<typeof updateWorkflowSchema>;
+
+export const executeWorkflowSchema = z
+  .object({
+    projectId: z.string().min(1).optional(),
+    websiteId: z.string().min(1).optional(),
+    integrationId: z.string().min(1).optional(),
+    input: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+export type ExecuteWorkflowInput = z.infer<typeof executeWorkflowSchema>;
+
+export const approvalDecisionSchema = z
+  .object({
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type ApprovalDecisionInput = z.infer<typeof approvalDecisionSchema>;

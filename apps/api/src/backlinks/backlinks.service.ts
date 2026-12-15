@@ -34,9 +34,19 @@ export class BacklinksService {
 
     let imported = 0;
     let updated = 0;
+    // Dedupe intra-payload first (last row wins per natural key): processing
+    // duplicates concurrently would let both rows "create" before either is
+    // visible, breaking the imported/updated contract.
+    const uniqueByKey = new Map<string, (typeof input.rows)[number]>();
+    for (const row of input.rows) {
+      const key = `${row.sourceUrl}\n${row.targetUrl}\n${input.competitorId ?? ""}`;
+      if (uniqueByKey.has(key)) updated += 1;
+      uniqueByKey.set(key, row);
+    }
+    const uniqueRows = [...uniqueByKey.values()];
     const chunkSize = 50;
-    for (let i = 0; i < input.rows.length; i += chunkSize) {
-      const chunk = input.rows.slice(i, i + chunkSize);
+    for (let i = 0; i < uniqueRows.length; i += chunkSize) {
+      const chunk = uniqueRows.slice(i, i + chunkSize);
       await Promise.all(
         chunk.map(async (row) => {
           const existing = await this.prisma.withOrganization(organizationId, actorId, async () =>

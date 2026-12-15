@@ -31,6 +31,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
         temperature: request.temperature ?? 0.2,
         max_tokens: request.maxTokens ?? 1024,
       }),
+      ...(request.signal ? { signal: request.signal } : {}),
     });
     if (!response.ok) {
       throw new Error(providerErrorMessage(response.status, await response.text()));

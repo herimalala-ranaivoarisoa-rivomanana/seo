@@ -25,6 +25,8 @@
     "@prisma/client": "5.22.0",
     "@seo/cms-adapters": "workspace:*",
     "@seo/ai-search": "workspace:*",
+    "@seo/llm": "workspace:*",
+    "@seo/mcp": "workspace:*",
     "@seo/google-adapters": "workspace:*"
   },
   "devDependencies": {

@@ -227,6 +227,12 @@ importers:
       '@seo/google-adapters':
         specifier: workspace:*
         version: link:../../packages/google-adapters
+      '@seo/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
+      '@seo/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@seo/prisma':
         specifier: workspace:*
         version: link:../../packages/prisma
@@ -382,6 +388,12 @@ importers:
       '@seo/google-adapters':
         specifier: workspace:*
         version: link:../../packages/google-adapters
+      '@seo/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
+      '@seo/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@seo/prisma':
         specifier: workspace:*
         version: link:../../packages/prisma
@@ -481,6 +493,34 @@ importers:
         version: 2.1.9(@types/node@22.20.8)
 
   packages/llm:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.0
+        version: 22.20.8
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^2.1.5
+        version: 2.1.9(@types/node@22.20.8)
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
+
+  packages/mcp:
+    dependencies:
+      '@seo/prisma':
+        specifier: workspace:*
+        version: link:../prisma
+      bullmq:
+        specifier: ^6.7.11
+        version: 6.7.14(ioredis@6.1.1)
+      ioredis:
+        specifier: ^6.1.1
+        version: 6.1.1
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
     devDependencies:
       '@types/node':
         specifier: ^22.7.0
@@ -3707,6 +3747,9 @@ packages:
   zip-stream@4.1.1:
     resolution: {integrity: sha512-9qv4rlDiopXg4E69k+vMHjNN63YFMe9sZMrdlvKnCjlCRWeCBswPPMPUfx+ipsAWq1LXHe70RcbaHdJJpS6hyQ==}
     engines: {node: '>= 10'}
+
+  zod@3.25.76:
+    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
@@ -6976,5 +7019,7 @@ snapshots:
       archiver-utils: 3.0.4
       compress-commons: 4.1.2
       readable-stream: 3.6.2
+
+  zod@3.25.76: {}
 
   zod@4.6.7: {}

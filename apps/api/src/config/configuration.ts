@@ -28,6 +28,11 @@ const configSchema = z.object({
   S3_ACCESS_KEY: z.string().default("minioadmin"),
   S3_SECRET_KEY: z.string().default("minioadmin"),
   S3_FORCE_PATH_STYLE: z.string().default("true"),
+  /** Optional LLM provider keys (Phase 7): env fallbacks when an organization has no stored credential. */
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  OPENAI_COMPATIBLE_API_KEY: z.string().min(1).optional(),
+  OPENAI_COMPATIBLE_BASE_URL: z.string().default("https://api.openai.com/v1"),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
@@ -61,6 +66,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     S3_ACCESS_KEY: env.S3_ACCESS_KEY ?? "minioadmin",
     S3_SECRET_KEY: env.S3_SECRET_KEY ?? "minioadmin",
     S3_FORCE_PATH_STYLE: env.S3_FORCE_PATH_STYLE ?? "true",
+    ...(env.OPENROUTER_API_KEY ? { OPENROUTER_API_KEY: env.OPENROUTER_API_KEY } : {}),
+    ...(env.ANTHROPIC_API_KEY ? { ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY } : {}),
+    ...(env.OPENAI_COMPATIBLE_API_KEY ? { OPENAI_COMPATIBLE_API_KEY: env.OPENAI_COMPATIBLE_API_KEY } : {}),
+    OPENAI_COMPATIBLE_BASE_URL: env.OPENAI_COMPATIBLE_BASE_URL ?? "https://api.openai.com/v1",
   });
 }
 

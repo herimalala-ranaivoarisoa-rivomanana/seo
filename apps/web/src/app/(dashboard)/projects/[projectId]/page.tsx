@@ -96,6 +96,15 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ projec
           <Link href={`/projects/${projectId}/reports`}>
             <Button variant="outline">Reports Center</Button>
           </Link>
+          <Link href={`/projects/${projectId}/ai-automation/agents`}>
+            <Button variant="outline">AI Agents</Button>
+          </Link>
+          <Link href={`/projects/${projectId}/ai-automation/mcp-tools`}>
+            <Button variant="outline">MCP Tools Explorer</Button>
+          </Link>
+          <Link href={`/projects/${projectId}/ai-automation/workflows`}>
+            <Button variant="outline">Workflows &amp; Approvals</Button>
+          </Link>
           <Link href="/integrations">
             <Button variant="outline">CMS Integrations</Button>
           </Link>

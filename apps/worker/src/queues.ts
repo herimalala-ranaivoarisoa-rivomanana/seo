@@ -3,6 +3,8 @@ import { Redis } from "ioredis";
 import type { Logger } from "pino";
 import { QUEUE_NAMES, type QueueName } from "@seo/types";
 import { AiVisibilityService } from "./ai-visibility/ai-visibility.service.js";
+import { AgentService } from "./agent/agent.service.js";
+import { WorkflowService } from "./workflow/workflow.service.js";
 import { CrawlerService } from "./crawler/crawler.service.js";
 import { CmsSyncService } from "./sync/cms-sync.service.js";
 import { GoogleSyncService } from "./sync/google-sync.service.js";
@@ -72,6 +74,8 @@ export function createWorkers(
   cmsSync: CmsSyncService = new CmsSyncService(logger.child({ queue: "sync" })),
   aiVisibility: AiVisibilityService = new AiVisibilityService(logger.child({ queue: "ai-visibility" })),
   googleSync: GoogleSyncService = new GoogleSyncService(logger.child({ queue: "sync" })),
+  agentService: AgentService = new AgentService(logger.child({ queue: "agent" })),
+  workflowService: WorkflowService = new WorkflowService(logger.child({ queue: "workflow" }), agentService),
 ): Worker[] {
   const workers: Worker[] = [];
   for (const name of WORKER_QUEUES) {
@@ -95,6 +99,20 @@ export function createWorkers(
         }
         if (name === "ai-visibility" && job.name === "ai-visibility:check") {
           return aiVisibility.runCheck(job.data);
+        }
+        // Module 6: the agent queue runs specialized SEO agents (LLM + MCP tools).
+        if (name === "agent" && job.name === "agent:execute") {
+          return agentService.runExecution(job.data);
+        }
+        // Module 6: the workflow queue runs the DAG engine (execute/resume/rollback).
+        if (name === "workflow" && job.name === "workflow:execute") {
+          return workflowService.runExecution(job.data);
+        }
+        if (name === "workflow" && job.name === "workflow:resume") {
+          return workflowService.resumeExecution(job.data);
+        }
+        if (name === "workflow" && job.name === "workflow:rollback") {
+          return workflowService.rollbackExecution(job.data);
         }
         return processFoundationJob(job, logger);
       },
