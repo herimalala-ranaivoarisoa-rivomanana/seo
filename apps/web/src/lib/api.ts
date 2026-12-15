@@ -936,6 +936,147 @@ export function fetchEditorialCalendar(projectId: string, month: string): Promis
   return apiGet(`/projects/${projectId}/editorial-calendar?month=${month}`);
 }
 
+export interface SearchSeriesPoint {
+  date: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
+export interface AnalyticsComparison {
+  current: { from: string; to: string; totals: { clicks: number; impressions: number; ctr: number; position: number } };
+  previous: { from: string; to: string; totals: { clicks: number; impressions: number; ctr: number; position: number } };
+  deltas: { clicksPct: number | null; impressionsPct: number | null; ctrPct: number | null; positionChange: number };
+  winningPages: Array<{ key: string; clicks: number; previousClicks: number; deltaClicks: number }>;
+  losingPages: Array<{ key: string; clicks: number; previousClicks: number; deltaClicks: number }>;
+  emergingQueries: Array<{ query: string; clicks: number; impressions: number; position: number }>;
+  strikingDistance: Array<{ query: string; position: number; impressions: number; clicks: number }>;
+  cannibalization: Array<{ pageUrl: string; intent: string; keywords: string[] }>;
+}
+
+export interface Ga4Overview {
+  websiteId: string;
+  from: string;
+  to: string;
+  synced: boolean;
+  totals: { sessions: number; users: number; conversions: number; totalRevenue: number };
+  dailySeries: Array<{ date: string; sessions: number; users: number; conversions: number; totalRevenue: number }>;
+  topLandingPages: Array<{ landingPage: string; sessions: number; conversions: number; totalRevenue: number; conversionRate: number }>;
+  note?: string;
+}
+
+export interface ReportRecord {
+  id: string;
+  name: string;
+  type: string;
+  format: string[];
+  status: string;
+  fileUrl: string | null;
+  generatedAt: string | null;
+  createdAt: string;
+  config: { websiteId?: string; from?: string; to?: string; scheduleId?: string; error?: string };
+}
+
+export interface ReportScheduleRecord {
+  id: string;
+  name: string;
+  frequency: string;
+  formats: string[];
+  isActive: boolean;
+  config: { days?: number; repeatJobKey?: string };
+  website: { id: string; url: string; name: string } | null;
+}
+
+function rangeParams(from?: string, to?: string): string {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export function fetchSearchPerformance(websiteId: string, from?: string, to?: string): Promise<{ series: SearchSeriesPoint[]; totals: SearchSeriesPoint }> {
+  return apiGet(`/websites/${websiteId}/analytics/search-performance${rangeParams(from, to)}`);
+}
+
+export function fetchTopQueries(websiteId: string, from?: string, to?: string): Promise<{ queries: Array<{ query: string; clicks: number; impressions: number; ctr: number; position: number }> }> {
+  return apiGet(`/websites/${websiteId}/analytics/queries${rangeParams(from, to)}`);
+}
+
+export function fetchTopPages(websiteId: string, from?: string, to?: string): Promise<{ pages: Array<{ pageUrl: string; clicks: number; impressions: number; ctr: number; position: number }> }> {
+  return apiGet(`/websites/${websiteId}/analytics/pages${rangeParams(from, to)}`);
+}
+
+export function fetchAnalyticsComparison(websiteId: string, from?: string, to?: string): Promise<AnalyticsComparison> {
+  return apiGet<AnalyticsComparison>(`/websites/${websiteId}/analytics/comparison${rangeParams(from, to)}`);
+}
+
+export function fetchGa4Overview(websiteId: string, from?: string, to?: string): Promise<Ga4Overview> {
+  return apiGet<Ga4Overview>(`/websites/${websiteId}/analytics/ga4${rangeParams(from, to)}`);
+}
+
+export function detectAnomalies(websiteId: string): Promise<{ status: string; anomalies: SeoIssueRecord[]; issuesCreated: number; message?: string }> {
+  return apiPost(`/websites/${websiteId}/analytics/anomalies/detect`, {});
+}
+
+export function fetchAnomalies(websiteId: string): Promise<SeoIssueRecord[]> {
+  return apiGet<SeoIssueRecord[]>(`/websites/${websiteId}/analytics/anomalies`);
+}
+
+export function generateWebsiteReport(
+  websiteId: string,
+  body: { from: string; to: string; formats: string[]; name?: string },
+): Promise<{ reports: ReportRecord[] }> {
+  return apiPost(`/websites/${websiteId}/reports/generate`, body);
+}
+
+export function fetchWebsiteReports(websiteId: string): Promise<CursorPage<ReportRecord>> {
+  return apiGet<CursorPage<ReportRecord>>(`/websites/${websiteId}/reports?limit=50`);
+}
+
+export function downloadReport(reportId: string): Promise<{ url: string; fileName: string }> {
+  return apiGet(`/reports/${reportId}/download`);
+}
+
+export function createReportSchedule(
+  projectId: string,
+  body: { name: string; websiteId: string; frequency: string; formats: string[]; days?: number },
+): Promise<ReportScheduleRecord> {
+  return apiPost<ReportScheduleRecord>(`/projects/${projectId}/report-schedules`, body);
+}
+
+export function fetchReportSchedules(projectId: string): Promise<ReportScheduleRecord[]> {
+  return apiGet<ReportScheduleRecord[]>(`/projects/${projectId}/report-schedules`);
+}
+
+export function patchReportSchedule(scheduleId: string, body: { isActive?: boolean; name?: string; frequency?: string; formats?: string[] }): Promise<ReportScheduleRecord> {
+  return apiPatch<ReportScheduleRecord>(`/report-schedules/${scheduleId}`, body);
+}
+
+export function deleteReportSchedule(scheduleId: string): Promise<void> {
+  return apiDelete<void>(`/report-schedules/${scheduleId}`);
+}
+
+export function connectGoogle(body: {
+  type: "GSC" | "GA4";
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt?: string;
+  siteUrl?: string;
+  propertyId?: string;
+  projectId?: string;
+  websiteId?: string;
+}): Promise<IntegrationStatusView> {
+  return apiPost<IntegrationStatusView>("/integrations/google/connect", body);
+}
+
+export function fetchGoogleAuthorizeUrl(type: "GSC" | "GA4", redirectUri?: string): Promise<{ configured: boolean; url: string | null; message: string }> {
+  const params = new URLSearchParams({ type });
+  if (redirectUri) params.set("redirectUri", redirectUri);
+  return apiGet(`/integrations/google/authorize-url?${params.toString()}`);
+}
+
 export function fetchLinkSuggestions(websiteId: string): Promise<{
   orphanCount: number;
   suggestions: Array<{

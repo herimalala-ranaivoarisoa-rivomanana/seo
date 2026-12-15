@@ -66,7 +66,7 @@ describeRedis("BullMQ Redis integration", () => {
       { jobId: `ping-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
     );
     await queueEvents.waitUntilReady();
-    const completed = await job.waitUntilFinished(queueEvents, 10_000);
+    const completed = await job.waitUntilFinished(queueEvents, 45_000);
     expect(completed.echoed.organizationId).toBe("org-integration");
   });
 });

@@ -5,6 +5,7 @@ import { QUEUE_NAMES, type QueueName } from "@seo/types";
 import { AiVisibilityService } from "./ai-visibility/ai-visibility.service.js";
 import { CrawlerService } from "./crawler/crawler.service.js";
 import { CmsSyncService } from "./sync/cms-sync.service.js";
+import { GoogleSyncService } from "./sync/google-sync.service.js";
 import { parseBaseJob } from "./job.js";
 
 /**
@@ -70,6 +71,7 @@ export function createWorkers(
   crawler: CrawlerService = new CrawlerService(logger.child({ queue: "crawl" })),
   cmsSync: CmsSyncService = new CmsSyncService(logger.child({ queue: "sync" })),
   aiVisibility: AiVisibilityService = new AiVisibilityService(logger.child({ queue: "ai-visibility" })),
+  googleSync: GoogleSyncService = new GoogleSyncService(logger.child({ queue: "sync" })),
 ): Worker[] {
   const workers: Worker[] = [];
   for (const name of WORKER_QUEUES) {
@@ -84,6 +86,12 @@ export function createWorkers(
         }
         if (name === "sync" && (job.name === "sync:shopify" || job.name === "sync:wordpress")) {
           return cmsSync.runSync(job.data);
+        }
+        if (name === "sync" && job.name === "sync:gsc") {
+          return googleSync.runGscSync(job.data);
+        }
+        if (name === "sync" && job.name === "sync:ga4") {
+          return googleSync.runGa4Sync(job.data);
         }
         if (name === "ai-visibility" && job.name === "ai-visibility:check") {
           return aiVisibility.runCheck(job.data);

@@ -33,8 +33,18 @@ export class IntegrationsQueueService implements OnModuleDestroy {
     integrationId: string;
     idempotencyKey: string;
     type: string;
+    websiteId?: string;
+    backfill?: boolean;
+    days?: number;
   }): Promise<string> {
-    const jobName = data.type === "SHOPIFY" ? "sync:shopify" : "sync:wordpress";
+    const jobName =
+      data.type === "SHOPIFY"
+        ? "sync:shopify"
+        : data.type === "WORDPRESS"
+          ? "sync:wordpress"
+          : data.type === "GSC"
+            ? "sync:gsc"
+            : "sync:ga4";
     const jobId = data.idempotencyKey.replace(/[^A-Za-z0-9-_]/g, "-");
     const job = await this.queue.add(
       jobName,
@@ -42,6 +52,9 @@ export class IntegrationsQueueService implements OnModuleDestroy {
         organizationId: data.organizationId,
         ...(data.actorId ? { actorId: data.actorId } : {}),
         integrationId: data.integrationId,
+        ...(data.websiteId ? { websiteId: data.websiteId } : {}),
+        ...(data.backfill !== undefined ? { backfill: data.backfill } : {}),
+        ...(data.days !== undefined ? { days: data.days } : {}),
         idempotencyKey: data.idempotencyKey,
       },
       { jobId },

@@ -9,8 +9,10 @@ import {
   analyzeCatalogItem,
   apiPost,
   approveMetadataChange,
+  connectGoogle,
   connectShopify,
   connectWordpress,
+  fetchGoogleAuthorizeUrl,
   createMetadataChange,
   fetchCatalog,
   fetchIntegrations,
@@ -117,12 +119,63 @@ export default function IntegrationsPage() {
     enabled: wpProjectId.length > 0,
   });
   const [wpWebsiteId, setWpWebsiteId] = useState("");
+  // Google (GSC/GA4) form state
+  const [googleType, setGoogleType] = useState<"GSC" | "GA4">("GSC");
+  const [googleAccessToken, setGoogleAccessToken] = useState("");
+  const [googleRefreshToken, setGoogleRefreshToken] = useState("");
+  const [googleSiteUrl, setGoogleSiteUrl] = useState("");
+  const [googlePropertyId, setGooglePropertyId] = useState("");
+  const [googleProjectId, setGoogleProjectId] = useState("");
+  const [googleWebsiteId, setGoogleWebsiteId] = useState("");
+  const [googleOauthMessage, setGoogleOauthMessage] = useState<string | null>(null);
+
+  const googleWebsitesQuery = useQuery({
+    queryKey: ["websites-for-google", googleProjectId],
+    queryFn: () => fetchWebsites(googleProjectId),
+    enabled: googleProjectId.length > 0,
+  });
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ["integrations"] });
     await queryClient.invalidateQueries({ queryKey: ["catalog", selectedIntegrationId] });
     await queryClient.invalidateQueries({ queryKey: ["metadata-changes", selectedIntegrationId] });
   };
+
+  const connectGoogleMutation = useMutation({
+    mutationFn: () =>
+      connectGoogle({
+        type: googleType,
+        accessToken: googleAccessToken.trim(),
+        ...(googleRefreshToken.trim() ? { refreshToken: googleRefreshToken.trim() } : {}),
+        ...(googleType === "GSC" && googleSiteUrl.trim() ? { siteUrl: googleSiteUrl.trim() } : {}),
+        ...(googleType === "GA4" && googlePropertyId.trim() ? { propertyId: googlePropertyId.trim() } : {}),
+        ...(googleProjectId ? { projectId: googleProjectId } : {}),
+        ...(googleWebsiteId ? { websiteId: googleWebsiteId } : {}),
+      }),
+    onSuccess: async (result) => {
+      setGoogleAccessToken("");
+      setGoogleRefreshToken("");
+      setBanner(
+        result.connectionState === "connected"
+          ? `Google ${googleType} connected (${result.healthDetail ?? "verified"}). Run Sync to import data.`
+          : `Google ${googleType} saved but health check failed: ${result.message}`,
+      );
+      await invalidate();
+    },
+    onError: (e) => setBanner(e instanceof Error ? e.message : "Google connection failed"),
+  });
+
+  const googleOauthMutation = useMutation({
+    mutationFn: () => fetchGoogleAuthorizeUrl(googleType, `${window.location.origin}/integrations`),
+    onSuccess: (result) => {
+      if (result.url) {
+        window.location.href = result.url;
+      } else {
+        setGoogleOauthMessage(result.message);
+      }
+    },
+    onError: (e) => setGoogleOauthMessage(e instanceof Error ? e.message : "Google OAuth unavailable"),
+  });
 
   const connectWpMutation = useMutation({
     mutationFn: () =>
@@ -410,6 +463,89 @@ export default function IntegrationsPage() {
           </p>
         ) : null}
       </div>
+
+      {/* Google Search Console & GA4 (universal, Phase 6 OAuth wiring) */}
+      <form
+        className="space-y-3 rounded-lg border bg-card p-4 shadow-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          connectGoogleMutation.mutate();
+        }}
+      >
+        <h2 className="font-medium">Connect Google Search Console &amp; GA4</h2>
+        <div className="flex flex-wrap gap-1">
+          <Badge>ALL TYPES</Badge>
+          <Badge variant="outline">ECOMMERCE</Badge>
+          <Badge variant="outline">SAAS</Badge>
+          <Badge variant="outline">CONTENT</Badge>
+          <Badge variant="outline">LOCAL</Badge>
+          <Badge variant="warning">OAuth wired in Phase 6</Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Universal across every project type. Paste tokens from Google OAuth (refresh token enables automatic
+          refresh during syncs), or use the OAuth button when the server GOOGLE_CLIENT_ID is configured. Tokens are
+          encrypted at rest and verified live on connect.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="space-y-1">
+            <label htmlFor="google-type" className="text-sm font-medium">Property type</label>
+            <select id="google-type" className={inputClasses} value={googleType} onChange={(e) => setGoogleType(e.target.value as "GSC" | "GA4")}>
+              <option value="GSC">Google Search Console</option>
+              <option value="GA4">Google Analytics 4</option>
+            </select>
+          </div>
+          {googleType === "GSC" ? (
+            <div className="space-y-1 sm:col-span-2">
+              <label htmlFor="google-site" className="text-sm font-medium">GSC property (URL-prefix or domain)</label>
+              <Input id="google-site" placeholder="https://example.com/ or sc-domain:example.com" value={googleSiteUrl} onChange={(e) => setGoogleSiteUrl(e.target.value)} />
+            </div>
+          ) : (
+            <div className="space-y-1 sm:col-span-2">
+              <label htmlFor="google-property" className="text-sm font-medium">GA4 property ID</label>
+              <Input id="google-property" placeholder="123456789 or properties/123456789" value={googlePropertyId} onChange={(e) => setGooglePropertyId(e.target.value)} />
+            </div>
+          )}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label htmlFor="google-access" className="text-sm font-medium">Access token</label>
+            <Input id="google-access" type="password" autoComplete="new-password" value={googleAccessToken} onChange={(e) => setGoogleAccessToken(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="google-refresh" className="text-sm font-medium">Refresh token (recommended)</label>
+            <Input id="google-refresh" type="password" autoComplete="new-password" value={googleRefreshToken} onChange={(e) => setGoogleRefreshToken(e.target.value)} />
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label htmlFor="google-project" className="text-sm font-medium">Project</label>
+            <select id="google-project" className={inputClasses} value={googleProjectId} onChange={(e) => setGoogleProjectId(e.target.value)}>
+              <option value="">No project</option>
+              {(projectsQuery.data ?? []).map((project) => (
+                <option key={project.id} value={project.id}>{project.name} ({project.type})</option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="google-website" className="text-sm font-medium">Website (sync target)</label>
+            <select id="google-website" className={inputClasses} value={googleWebsiteId} onChange={(e) => setGoogleWebsiteId(e.target.value)}>
+              <option value="">Select after choosing a project…</option>
+              {(googleWebsitesQuery.data ?? []).map((website) => (
+                <option key={website.id} value={website.id}>{website.name} — {website.url}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={connectGoogleMutation.isPending || !googleAccessToken.trim()}>
+            {connectGoogleMutation.isPending ? "Connecting…" : `Connect ${googleType}`}
+          </Button>
+          <Button type="button" variant="outline" disabled={googleOauthMutation.isPending} onClick={() => googleOauthMutation.mutate()}>
+            Connect via Google OAuth
+          </Button>
+        </div>
+        {googleOauthMessage ? <p className="text-xs text-amber-700 dark:text-amber-300">{googleOauthMessage}</p> : null}
+      </form>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* WordPress form */}

@@ -11,6 +11,7 @@ import { HealthModule } from "./health/health.module.js";
 import { IndexabilityModule } from "./indexability/indexability.module.js";
 import { KeywordResearchModule } from "./keywords/keyword-research.module.js";
 import { AeoModule } from "./aeo/aeo.module.js";
+import { AnalyticsModule } from "./analytics/analytics.module.js";
 import { AiSearchModule } from "./ai-search/ai-search.module.js";
 import { BacklinksModule } from "./backlinks/backlinks.module.js";
 import { CompetitorsModule } from "./competitors/competitors.module.js";
@@ -21,6 +22,7 @@ import { EntitiesModule } from "./entities/entities.module.js";
 import { IntegrationsModule } from "./integrations/integrations.module.js";
 import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
+import { ReportsModule } from "./reports/reports.module.js";
 import { SaasModule } from "./saas/saas.module.js";
 import { StructuredDataModule } from "./structured-data/structured-data.module.js";
 import { TechnicalSeoModule } from "./technical-seo/technical-seo.module.js";
@@ -60,6 +62,8 @@ import { WebsitesModule } from "./websites/websites.module.js";
     AeoModule,
     AiSearchModule,
     EntitiesModule,
+    AnalyticsModule,
+    ReportsModule,
   ],
   providers: [
     AppLoggerService,

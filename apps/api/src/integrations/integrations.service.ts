@@ -14,10 +14,20 @@ import {
   exchangeShopifyCode,
   type CmsAdapter,
 } from "@seo/cms-adapters";
+import {
+  GA4_SCOPES,
+  GSC_SCOPES,
+  GoogleAnalyticsAdapter,
+  GoogleOAuthClient,
+  GoogleSearchConsoleAdapter,
+} from "@seo/google-adapters";
 import type { CursorPagination } from "@seo/types";
 import type {
+  ConnectGoogleInput,
   ConnectShopifyInput,
   ConnectWordpressInput,
+  GoogleCallbackInput,
+  SyncGoogleInput,
   CreateMetadataChangeInput,
   RejectChangeInput,
   ShopifyCallbackInput,
@@ -331,6 +341,119 @@ export class IntegrationsService {
     });
   }
 
+  private googleOAuth(redirectUri?: string): GoogleOAuthClient {
+    return new GoogleOAuthClient({
+      clientId: this.config.GOOGLE_CLIENT_ID ?? "",
+      clientSecret: this.config.GOOGLE_CLIENT_SECRET ?? "",
+      ...(redirectUri ?? this.config.GOOGLE_OAUTH_REDIRECT_URI ? { redirectUri: redirectUri ?? this.config.GOOGLE_OAUTH_REDIRECT_URI } : {}),
+    });
+  }
+
+  /** Google OAuth authorize URL (explicit unconfigured state without GOOGLE_CLIENT_ID/SECRET). */
+  getGoogleAuthorizeUrl(type: "GSC" | "GA4", redirectUri?: string) {
+    const client = this.googleOAuth(redirectUri);
+    if (!client.isConfigured()) {
+      return {
+        configured: false,
+        url: null as string | null,
+        message:
+          "Google OAuth client credentials are not configured (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) — connect with a manual refresh token instead, or configure the OAuth app on the server.",
+      };
+    }
+    const scopes = type === "GSC" ? GSC_SCOPES : GA4_SCOPES;
+    return {
+      configured: true,
+      url: client.buildAuthorizeUrl(scopes),
+      message: `Redirect the Google account owner to this URL to authorize ${type} access.`,
+    };
+  }
+
+  /** Connects GSC/GA4 with manually supplied tokens (encrypted; health-verified live). */
+  async connectGoogle(organizationId: string, actorId: string, input: ConnectGoogleInput) {
+    if (input.type === "GSC" && !input.siteUrl) {
+      throw new BadRequestException("siteUrl is required for Google Search Console connections");
+    }
+    if (input.type === "GA4" && !input.propertyId) {
+      throw new BadRequestException("propertyId is required for Google Analytics 4 connections");
+    }
+    return this.createConnectedIntegration(organizationId, actorId, {
+      type: input.type,
+      name: input.name ?? (input.type === "GSC" ? input.siteUrl ?? "Google Search Console" : `GA4 ${input.propertyId ?? ""}`),
+      config: {
+        ...(input.siteUrl ? { siteUrl: input.siteUrl } : {}),
+        ...(input.propertyId ? { propertyId: input.propertyId } : {}),
+        ...(input.apiBaseUrl ? { apiBaseUrl: input.apiBaseUrl } : {}),
+        ...(input.projectId ? { projectId: input.projectId } : {}),
+        ...(input.websiteId ? { websiteId: input.websiteId } : {}),
+      },
+      payload: {
+        accessToken: input.accessToken,
+        ...(input.refreshToken ? { refreshToken: input.refreshToken } : {}),
+        ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
+        ...(input.siteUrl ? { siteUrl: input.siteUrl } : {}),
+        ...(input.propertyId ? { propertyId: input.propertyId } : {}),
+        ...(input.apiBaseUrl ? { apiBaseUrl: input.apiBaseUrl } : {}),
+      },
+    });
+  }
+
+  /** Completes the Google OAuth flow (code exchange → encrypted credential). */
+  async handleGoogleCallback(organizationId: string, actorId: string, input: GoogleCallbackInput) {
+    const client = this.googleOAuth();
+    if (!client.isConfigured()) {
+      throw new ServiceUnavailableException(
+        "Google OAuth client credentials are not configured (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)",
+      );
+    }
+    const tokens = await client.exchangeCode(input.code);
+    return this.createConnectedIntegration(organizationId, actorId, {
+      type: input.type,
+      name: input.name ?? (input.type === "GSC" ? input.siteUrl ?? "Google Search Console" : `GA4 ${input.propertyId ?? ""}`),
+      config: {
+        ...(input.siteUrl ? { siteUrl: input.siteUrl } : {}),
+        ...(input.propertyId ? { propertyId: input.propertyId } : {}),
+        ...(input.projectId ? { projectId: input.projectId } : {}),
+        ...(input.websiteId ? { websiteId: input.websiteId } : {}),
+      },
+      payload: {
+        accessToken: tokens.accessToken,
+        ...(tokens.refreshToken ? { refreshToken: tokens.refreshToken } : {}),
+        expiresAt: tokens.expiresAt,
+        ...(input.siteUrl ? { siteUrl: input.siteUrl } : {}),
+        ...(input.propertyId ? { propertyId: input.propertyId } : {}),
+      },
+    });
+  }
+
+  private async healthCheckIntegration(
+    type: string,
+    payload: Record<string, unknown>,
+    config: Record<string, unknown>,
+  ): Promise<{ ok: boolean; detail: string }> {
+    try {
+      if (type === "GSC") {
+        const adapter = new GoogleSearchConsoleAdapter({
+          accessToken: String(payload["accessToken"] ?? ""),
+          ...(typeof payload["apiBaseUrl"] === "string" ? { baseUrl: payload["apiBaseUrl"] as string } : {}),
+        });
+        const sites = await adapter.listSites();
+        return { ok: true, detail: `Search Console token verified (${sites.length} propert${sites.length === 1 ? "y" : "ies"} visible)` };
+      }
+      if (type === "GA4") {
+        const adapter = new GoogleAnalyticsAdapter({
+          accessToken: String(payload["accessToken"] ?? ""),
+          ...(typeof payload["apiBaseUrl"] === "string" ? { baseUrl: payload["apiBaseUrl"] as string } : {}),
+        });
+        const properties = await adapter.listProperties();
+        return { ok: true, detail: `GA4 token verified (${properties.length} propert${properties.length === 1 ? "y" : "ies"} visible)` };
+      }
+      const adapter = this.adapterFor(type, payload, config);
+      return adapter.healthCheck();
+    } catch (error) {
+      return { ok: false, detail: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   private async createConnectedIntegration(
     organizationId: string,
     actorId: string,
@@ -350,8 +473,7 @@ export class IntegrationsService {
     await this.storeCredential(organizationId, actorId, integration.id, `${args.type} credential`, args.payload);
 
     // Live verification against the CMS (never fake a CONNECTED state).
-    const adapter = this.adapterFor(args.type, args.payload, args.config);
-    const health = await adapter.healthCheck();
+    const health = await this.healthCheckIntegration(args.type, args.payload, args.config);
     const updated = await this.prisma.withOrganization(organizationId, actorId, async () =>
       this.prisma.tenant.integration.update({
         where: { id: integration.id },
@@ -374,13 +496,33 @@ export class IntegrationsService {
   }
 
   /** Enqueues a CMS sync job (worker imports; API returns immediately). */
-  async sync(organizationId: string, actorId: string, integrationId: string) {
+  async sync(organizationId: string, actorId: string, integrationId: string, input: SyncGoogleInput = {}) {
     const integration = await this.getIntegrationOr404(organizationId, actorId, integrationId);
     const credentialCount = integration.credentials.length;
     if (credentialCount === 0) {
       throw new BadRequestException(
         "Integration has no stored credentials (unconfigured) — connect it before syncing. No data was fabricated.",
       );
+    }
+    if (integration.type === "GSC" || integration.type === "GA4") {
+      const cfg = (integration.config ?? {}) as Record<string, unknown>;
+      const websiteId = typeof cfg["websiteId"] === "string" ? (cfg["websiteId"] as string) : null;
+      if (!websiteId) {
+        throw new BadRequestException(
+          "This Google integration is not mapped to a website — reconnect it with a websiteId so synced rows land on the right site",
+        );
+      }
+      const jobId = await this.queue.enqueueSync({
+        organizationId,
+        actorId,
+        integrationId,
+        idempotencyKey: `sync-${integrationId}-${Date.now()}`,
+        type: integration.type,
+        websiteId,
+        ...(input.backfill !== undefined ? { backfill: input.backfill } : {}),
+        ...(input.days !== undefined ? { days: input.days } : {}),
+      });
+      return { jobId, integrationId, status: "QUEUED" as const };
     }
     if (integration.type !== "SHOPIFY" && integration.type !== "WORDPRESS") {
       throw new BadRequestException(`Sync is not implemented for integration type ${integration.type} yet`);

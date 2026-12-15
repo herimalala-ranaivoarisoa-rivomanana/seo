@@ -13,14 +13,20 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import {
+  connectGoogleSchema,
   connectShopifySchema,
   connectWordpressSchema,
+  googleCallbackSchema,
+  syncGoogleSchema,
   createMetadataChangeSchema,
   paginationSchema,
   rejectChangeSchema,
   shopifyCallbackSchema,
+  type ConnectGoogleInput,
   type ConnectShopifyInput,
   type ConnectWordpressInput,
+  type GoogleCallbackInput,
+  type SyncGoogleInput,
   type CreateMetadataChangeInput,
   type PaginationInput,
   type RejectChangeInput,
@@ -69,6 +75,44 @@ export class IntegrationsController {
     const ctx = requireContext(organization, user);
     void ctx;
     return this.integrations.getGuidance();
+  }
+
+  @Get("integrations/google/authorize-url")
+  @RequirePermissions("integration:create")
+  @ApiOperation({ summary: "Google OAuth authorize URL for GSC/GA4 (explicit unconfigured state without client credentials)" })
+  googleAuthorizeUrl(
+    @CurrentOrganization() organization: OrganizationContextInfo | undefined,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Query("type") type?: string,
+    @Query("redirectUri") redirectUri?: string,
+  ) {
+    const ctx = requireContext(organization, user);
+    void ctx;
+    return this.integrations.getGoogleAuthorizeUrl(type === "GA4" ? "GA4" : "GSC", redirectUri && redirectUri.length > 0 ? redirectUri : undefined);
+  }
+
+  @Post("integrations/google/connect")
+  @RequirePermissions("integration:create")
+  @ApiOperation({ summary: "Connect GSC/GA4 with tokens (encrypted at rest, health-verified live)" })
+  connectGoogle(
+    @CurrentOrganization() organization: OrganizationContextInfo | undefined,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Body(zodPipe(connectGoogleSchema)) input: ConnectGoogleInput,
+  ) {
+    const ctx = requireContext(organization, user);
+    return this.integrations.connectGoogle(ctx.organization.id, ctx.user.userId, input);
+  }
+
+  @Post("integrations/google/callback")
+  @RequirePermissions("integration:create")
+  @ApiOperation({ summary: "Complete Google OAuth (code exchange → encrypted credential)" })
+  googleCallback(
+    @CurrentOrganization() organization: OrganizationContextInfo | undefined,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Body(zodPipe(googleCallbackSchema)) input: GoogleCallbackInput,
+  ) {
+    const ctx = requireContext(organization, user);
+    return this.integrations.handleGoogleCallback(ctx.organization.id, ctx.user.userId, input);
   }
 
   @Get("integrations/shopify/authorize-url")
@@ -166,9 +210,10 @@ export class IntegrationsController {
     @CurrentOrganization() organization: OrganizationContextInfo | undefined,
     @CurrentUser() user: AuthenticatedUser | undefined,
     @Param("id") id: string,
+    @Body(zodPipe(syncGoogleSchema)) input: SyncGoogleInput,
   ) {
     const ctx = requireContext(organization, user);
-    return this.integrations.sync(ctx.organization.id, ctx.user.userId, id);
+    return this.integrations.sync(ctx.organization.id, ctx.user.userId, id, input);
   }
 
   @Get("integrations/:id/catalog")

@@ -482,3 +482,80 @@ export const createEntityRelationshipSchema = z.object({
   type: z.string().trim().min(1).max(80),
 });
 export type CreateEntityRelationshipInput = z.infer<typeof createEntityRelationshipSchema>;
+
+// ============================================================================
+// Phase 6 — Module 5: Google integrations, Analytics, Reports
+// ============================================================================
+
+export const connectGoogleSchema = z.object({
+  type: z.enum(["GSC", "GA4"]),
+  accessToken: z.string().trim().min(1).max(4000),
+  refreshToken: z.string().trim().min(1).max(4000).optional(),
+  expiresAt: z.string().datetime().optional(),
+  /** GSC property URL (https://example.com/ or sc-domain:example.com). */
+  siteUrl: z.string().trim().min(1).max(2048).optional(),
+  /** GA4 property id (numeric or properties/123). */
+  propertyId: z.string().trim().min(1).max(200).optional(),
+  apiBaseUrl: z.string().trim().url().max(2048).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  projectId: z.string().min(1).optional(),
+  websiteId: z.string().min(1).optional(),
+});
+export type ConnectGoogleInput = z.infer<typeof connectGoogleSchema>;
+
+export const googleCallbackSchema = z.object({
+  type: z.enum(["GSC", "GA4"]),
+  code: z.string().trim().min(1).max(4000),
+  siteUrl: z.string().trim().min(1).max(2048).optional(),
+  propertyId: z.string().trim().min(1).max(200).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  projectId: z.string().min(1).optional(),
+  websiteId: z.string().min(1).optional(),
+});
+export type GoogleCallbackInput = z.infer<typeof googleCallbackSchema>;
+
+export const syncGoogleSchema = z
+  .object({
+    backfill: z.boolean().optional(),
+    days: z.number().int().min(1).max(365).optional(),
+  })
+  .strict();
+export type SyncGoogleInput = z.infer<typeof syncGoogleSchema>;
+
+export const runAnomalyDetectionSchema = z
+  .object({
+    days: z.number().int().min(7).max(90).optional(),
+  })
+  .strict();
+export type RunAnomalyDetectionInput = z.infer<typeof runAnomalyDetectionSchema>;
+
+export const reportFormatSchema = z.enum(["PDF", "CSV", "XLSX"]);
+
+export const generateReportSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+    from: z.string().date(),
+    to: z.string().date(),
+    formats: z.array(reportFormatSchema).min(1).max(3),
+  })
+  .strict();
+export type GenerateReportInput = z.infer<typeof generateReportSchema>;
+
+export const createReportScheduleSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  websiteId: z.string().min(1),
+  frequency: z.enum(["DAILY", "WEEKLY", "MONTHLY"]),
+  formats: z.array(reportFormatSchema).min(1).max(3),
+  days: z.number().int().min(1).max(365).default(28),
+});
+export type CreateReportScheduleInput = z.infer<typeof createReportScheduleSchema>;
+
+export const updateReportScheduleSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+    frequency: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).optional(),
+    formats: z.array(reportFormatSchema).min(1).max(3).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+export type UpdateReportScheduleInput = z.infer<typeof updateReportScheduleSchema>;

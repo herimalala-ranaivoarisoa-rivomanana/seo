@@ -138,6 +138,9 @@ model Organization {
   notifications          Notification[]
   reports                Report[]
   aiPrompts              AiPrompt[]
+  ga4TrafficDaily        Ga4TrafficDaily[]
+  ga4LandingPages        Ga4LandingPage[]
+  reportSchedules        ReportSchedule[]
   entities               Entity[]
   entityMentions         EntityMention[]
   entityRelationships    EntityRelationship[]
@@ -332,6 +335,7 @@ model Project {
   contentClusters      ContentCluster[]
   contentBriefs        ContentBrief[]
   aiPrompts            AiPrompt[]
+  reportSchedules      ReportSchedule[]
   entities             Entity[]
   entityMentions       EntityMention[]
 
@@ -371,6 +375,9 @@ model Website {
   searchPages       SearchPage[]
   keywordRankings   KeywordRanking[]
   recommendations   Recommendation[]
+  ga4TrafficDaily   Ga4TrafficDaily[]
+  ga4LandingPages   Ga4LandingPage[]
+  reportSchedules   ReportSchedule[]
 
   @@unique([projectId, url])
   @@index([projectId])
@@ -1046,6 +1053,83 @@ model SearchPage {
   @@index([websiteId])
   @@index([date])
   @@map("search_pages")
+}
+
+/// GA4 organic-search daily aggregates (Phase 6, Module 5).
+model Ga4TrafficDaily {
+  id              String   @id @default(cuid())
+  organizationId  String
+  websiteId       String
+  date            DateTime @db.Date
+  sessions        Int      @default(0)
+  users           Int      @default(0)
+  newUsers        Int?
+  engagedSessions Int?
+  engagementRate  Float?
+  conversions     Float    @default(0)
+  totalRevenue    Float    @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, websiteId, date])
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([date])
+  @@map("ga4_traffic_daily")
+}
+
+/// GA4 organic landing-page performance by day.
+model Ga4LandingPage {
+  id             String   @id @default(cuid())
+  organizationId String
+  websiteId      String
+  date           DateTime @db.Date
+  landingPage    String   @db.Text
+  sessions       Int      @default(0)
+  conversions    Float    @default(0)
+  totalRevenue   Float    @default(0)
+  engagementRate Float?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, websiteId, date, landingPage])
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([date])
+  @@map("ga4_landing_pages")
+}
+
+/// Scheduled report definition (BullMQ repeatable jobs drive execution).
+model ReportSchedule {
+  id             String         @id @default(cuid())
+  organizationId String
+  projectId      String
+  websiteId      String
+  name           String
+  frequency      ReportType
+  formats        ReportFormat[]
+  isActive       Boolean        @default(true)
+  config         Json           @default("{}")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  website      Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([websiteId])
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("report_schedules")
 }
 
 model AiVisibilityCheck {

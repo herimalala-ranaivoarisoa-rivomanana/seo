@@ -17,6 +17,17 @@ const configSchema = z.object({
   BACKEND_CORS_ORIGIN: z.string().default("http://localhost:3000"),
   /** Optional Google PageSpeed Insights API key; absent → CWV reports degrade gracefully (Phase 3). */
   PAGESPEED_API_KEY: z.string().min(1).optional(),
+  /** Optional Google OAuth client (GSC/GA4 connections, Phase 6); absent → explicit unconfigured state. */
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_OAUTH_REDIRECT_URI: z.string().default("http://localhost:3000/integrations"),
+  /** S3-compatible storage (MinIO locally) for generated reports (Phase 6). */
+  S3_ENDPOINT: z.string().default("http://localhost:9000"),
+  S3_REGION: z.string().default("us-east-1"),
+  S3_BUCKET: z.string().default("seo-intelligence"),
+  S3_ACCESS_KEY: z.string().default("minioadmin"),
+  S3_SECRET_KEY: z.string().default("minioadmin"),
+  S3_FORCE_PATH_STYLE: z.string().default("true"),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
@@ -41,6 +52,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     BACKEND_PORT: env.BACKEND_PORT ?? "4000",
     BACKEND_CORS_ORIGIN: env.BACKEND_CORS_ORIGIN ?? "http://localhost:3000",
     ...(env.PAGESPEED_API_KEY ? { PAGESPEED_API_KEY: env.PAGESPEED_API_KEY } : {}),
+    ...(env.GOOGLE_CLIENT_ID ? { GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID } : {}),
+    ...(env.GOOGLE_CLIENT_SECRET ? { GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET } : {}),
+    GOOGLE_OAUTH_REDIRECT_URI: env.GOOGLE_OAUTH_REDIRECT_URI ?? "http://localhost:3000/integrations",
+    S3_ENDPOINT: env.S3_ENDPOINT ?? "http://localhost:9000",
+    S3_REGION: env.S3_REGION ?? "us-east-1",
+    S3_BUCKET: env.S3_BUCKET ?? "seo-intelligence",
+    S3_ACCESS_KEY: env.S3_ACCESS_KEY ?? "minioadmin",
+    S3_SECRET_KEY: env.S3_SECRET_KEY ?? "minioadmin",
+    S3_FORCE_PATH_STYLE: env.S3_FORCE_PATH_STYLE ?? "true",
   });
 }
 
