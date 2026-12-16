@@ -29,7 +29,14 @@ async function bootstrap(): Promise<void> {
   app.enableCors({ origin: config.BACKEND_CORS_ORIGIN, credentials: true });
 
   // Correlation id propagation (ADR-008): honor inbound, else mint one.
+  // Security headers (Phase 9 hardening): baseline browser protections on
+  // every API response; x-powered-by fingerprint removed.
+  const expressApp = app.getHttpAdapter().getInstance() as { disable: (name: string) => void };
+  expressApp.disable("x-powered-by");
   app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("x-frame-options", "DENY");
+    res.setHeader("referrer-policy", "no-referrer");
     const inbound = req.header("x-request-id");
     const requestId = inbound && inbound.trim().length > 0 ? inbound.trim() : randomUUID();
     (req as Request & { requestId?: string }).requestId = requestId;

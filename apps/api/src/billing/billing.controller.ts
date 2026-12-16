@@ -2,11 +2,8 @@ import {
   Body,
   Controller,
   Get,
-  HttpCode,
-  HttpStatus,
   Inject,
   Post,
-  Req,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
@@ -18,7 +15,6 @@ import {
 } from "@seo/validators";
 import { CurrentOrganization } from "../common/decorators/current-organization.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
-import { Public } from "../common/decorators/public.decorator.js";
 import { RequirePermissions } from "../common/decorators/require-permissions.decorator.js";
 import { OrganizationGuard } from "../common/guards/organization.guard.js";
 import { RbacGuard } from "../common/guards/rbac.guard.js";
@@ -102,15 +98,5 @@ export class BillingController {
   ) {
     const ctx = requireContext(organization, user);
     return this.billing.changePlanSandbox(ctx.organization.id, ctx.user.userId, input);
-  }
-
-  @Public()
-  @Post("billing/webhook")
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Stripe webhook receiver (HMAC-verified skeleton; 503 when the webhook secret is unset)" })
-  webhook(@Req() request: { rawBody?: Buffer; body?: unknown }, @Req() req2: { headers: Record<string, string | string[] | undefined> }) {
-    const rawBody = request.rawBody ? request.rawBody.toString() : JSON.stringify(request.body ?? {});
-    const signature = req2.headers["stripe-signature"];
-    return this.billing.handleWebhook(rawBody, typeof signature === "string" ? signature : undefined);
   }
 }
